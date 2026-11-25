@@ -10,22 +10,58 @@ try:
 except Exception:
     pass
 
-def get_ollama_embeddings(
-    inputs: List[str], model: str = "nomic-embed-text"
-) -> List[List[float]]:
-    """Generate embeddings using Ollama. Supports both text prompts and image file paths.
-    If an input is a path to an existing image file, it is embedded as an image; otherwise as text."""
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp")
+
+
+def _is_image_path(item) -> bool:
+    """True if item is a path to an existing image file on disk."""
     import os
+    return (
+        isinstance(item, str)
+        and item.lower().endswith(IMAGE_EXTENSIONS)
+        and os.path.exists(item)
+    )
+
+
+def get_ollama_embeddings(
+    inputs: List[str],
+    model: str = "nomic-embed-text",
+    image_model: Optional[str] = None,
+) -> List[List[float]]:
+    """Generate embeddings using Ollama's embedding API, which only accepts text.
+
+    Image paths cannot be embedded by any Ollama embedding model. When an image
+    path is encountered:
+      - if image_model is given, images are routed to get_hf_image_embeddings(image_model)
+      - otherwise a ValueError naming the model is raised before any request is made.
+    Text inputs are always embedded with Ollama and are unaffected by image_model.
+    """
     import ollama
 
-    embeddings = []
-    for item in inputs:
-        if os.path.exists(item) and item.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp")):
-            response = ollama.embed(model=model, input=item)
+    image_mask = [_is_image_path(item) for item in inputs]
+    text_embeddings = []
+    image_embeddings = []
+    for item, is_image in zip(inputs, image_mask):
+        if is_image:
+            if image_model is None:
+                raise ValueError(
+                    f"""Cannot embed image {item!r} with Ollama model {model!r}: """
+                    """Ollama's embedding API only accepts text. Pass image_model=<hf vision model> """
+                    """to route images to get_hf_image_embeddings, or call get_hf_image_embeddings directly."""
+                )
+            image_embeddings.append(get_hf_image_embeddings([item], image_model)[0])
         else:
             response = ollama.embeddings(model=model, prompt=item)
-        embeddings.append(response["embedding"])
-    return embeddings
+            text_embeddings.append(response["embedding"])
+
+    if not image_embeddings:
+        return text_embeddings
+
+    # Reassemble in the caller's original order.
+    out, text_iter, image_iter = [], iter(text_embeddings), iter(image_embeddings)
+    for is_image in image_mask:
+        out.append(next(image_iter) if is_image else next(text_iter))
+    return out
 
 def get_openai_embeddings(
     texts: List[str], model: str = "text-embedding-3-small"
