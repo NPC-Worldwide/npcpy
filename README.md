@@ -72,106 +72,128 @@ The bird **shows the way to hidden water (and sometimes to buried silver or gold
 
 Sometimes you do not want prose back from a model. You want a label, a yes/no
 probability, or a value on a rubric, fast, with a confidence your code can
-threshold on. That is what decision models are for. `npcpy` exposes one surface
-(`choice` / `noul` / `score` / `predict`) and every backend returns the same
-result objects.
+threshold on. That is what the npcpy Decision Module is for. It exposes a single
+flat function, get_decision_response, that works with any supported provider
+and returns a typed answer with probabilities.
 
 The local Ollama backend needs no API key and no training, so it is the quickest
 way to try this:
 
-```bash
-ollama pull tev1:0.8b
-```
-
 ```python
-from npcpy import DecisionSystem1
+from npcpy.llm_funcs import get_decision_response
 
-decisions = DecisionSystem1.from_ollama(model="tev1:0.8b")
-
-ticket = "I was charged twice for my order. Please refund the extra payment."
-
-# yes/no -> P(true) in [0, 1]
-print(round(decisions.noul(
-    ticket, instructions="Is the customer asking for a refund?"
-).noul, 4))
-# 0.9933
-
-# choice -> the winning label plus a probability for every option
-team = decisions.choice(
-    ticket,
-    instructions="Which team should handle this ticket?",
-    criteria={"billing": "Payments and refunds", "technical": "Bugs and integrations"},
+result = get_decision_response(
+    prompt='Customer wrote: I was charged twice for order #4411 and want one refunded today.',
+    model='tev1:0.8b',
+    provider='ollama',
+    question_type='choice',
+    instructions='What should happen to this ticket next?',
+    criteria={
+        'refund': 'the customer is owed money back',
+        'escalate': 'a human agent needs to take over',
+        'close': 'nothing further is needed',
+    },
 )
-print(team.choice, round(team.confidence, 4), team.probabilities)
-# billing 0.9931 {'billing': 0.9994, 'technical': 0.0006}
 
-# score -> probability-weighted average over an ordered rubric
-urgency = decisions.score(
-    ticket,
-    instructions="How urgent is this ticket?",
-    criteria=["Routine", "Soon", "Urgent"],
+print(result['response']['choice'])        # 'refund'
+print(result['response']['confidence'])    # 0.82
+print(result['response']['probabilities']) # {'refund': 0.82, 'escalate': 0.14, 'close': 0.04}
+```
+
+`question_type` selects the answer shape: `'choice'` picks one label from
+`criteria`, `'noul'` returns a yes/no probability, and `'score'` returns a
+value on an ordered scale.
+
+```python
+# yes/no: does this message contain a refund request?
+result = get_decision_response(
+    prompt='Customer wrote: I was charged twice, please refund the duplicate.',
+    model='tev1:0.8b', provider='ollama',
+    question_type='noul',
+    instructions='Is the customer asking for a refund?',
 )
-print(round(urgency.score, 4), urgency.legend)
-# 1.1292 {'0': 'Routine', '1': 'Soon', '2': 'Urgent'}
-```
+print(result['response']['noul'])  # 0.99
 
-Ask many questions about the same input in one pass, then route on the numbers:
-
-```python
-from npcpy import DecisionQuestion, decision_route
-
-questions = [
-    DecisionQuestion(name="refund", type="noul",
-                     instructions="Is the customer asking for a refund?"),
-    DecisionQuestion(name="team", type="choice",
-                     instructions="Which team should handle this ticket?",
-                     criteria={"billing": "Payments and refunds",
-                               "technical": "Bugs and integrations"}),
-    DecisionQuestion(name="urgency", type="score",
-                     instructions="How urgent is this ticket?",
-                     criteria=["Routine", "Soon", "Urgent"]),
-]
-result = decisions.decide(ticket, questions)
-print({name: answer.to_dict() for name, answer in result.answers.items()})
-```
-
-Hosted decision models use the exact same `model` / `provider` / `api_key`
-arguments as `get_llm_response`, so there is nothing new to learn. The API key
-defaults to the usual environment variable:
-
-```python
-from npcpy import DecisionSystem1
-
-decisions = DecisionSystem1(provider="gemini", model="gemini-decision-1")
-# or: DecisionSystem1(provider="perplexity", model="pplx-decider-latest")
-# or: DecisionSystem1(provider="openai",     model="gpt-6-luna")
-```
-
-The functional helpers accept the same arguments:
-
-```python
-from npcpy import decision_choice, decision_noul
-
-decision_noul(
-    ticket,
-    instructions="Is this a refund request?",
-    provider="ollama",
-    model="tev1:0.8b",
+# rubric: how urgent is this?
+result = get_decision_response(
+    prompt='Customer wrote: this is the third time I have asked. Fix it now.',
+    model='tev1:0.8b', provider='ollama',
+    question_type='score',
+    instructions='How urgent is this request?',
+    criteria=['can wait a week', 'needs attention today', 'breach of SLA'],
 )
-decision_choice(
-    ticket,
-    instructions="Which team?",
-    criteria={"billing": "Payments", "technical": "Bugs"},
-    provider="gemini",
-    model="gemini-decision-1",
+print(result['response']['score'])  # 2.1
+```
+
+You can also call the lower-level helpers in npcpy.gen.decision directly:
+
+```python
+from npcpy.gen.decision import decision_choice, decision_noul, decision_score
+
+label = decision_choice(
+    state='Customer wrote: I was charged twice, please refund the duplicate.',
+    instructions='What should happen to this ticket next?',
+    criteria={'refund': 'money back', 'escalate': 'needs a human', 'close': 'no action'},
+    model='tev1:0.8b', provider='ollama',
+)
+
+probability = decision_noul(
+    state='Customer wrote: I was charged twice.',
+    instructions='Is the customer asking for a refund?',
+    model='tev1:0.8b', provider='ollama',
+)
+
+score = decision_score(
+    state='Customer wrote: this is the third time I have asked.',
+    instructions='How urgent is this?',
+    criteria=['low', 'medium', 'high'],
+    model='tev1:0.8b', provider='ollama',
 )
 ```
 
-Under the hood the Ollama backend speaks `POST /v1/systemone`, and the hosted
-backends speak `POST /decisions` (OpenAI, Gemini, Perplexity), but they all
-normalize onto the same `ChoiceResult` / `NoulResult` / `ScoreResult` types from
-`npcpy.ft.system1`. See the [System One Decisions guide](docs/guides/system-one.md)
-for the full reference.
+Hosted decision models take the same model / provider / api_key arguments:
+
+```python
+from npcpy.llm_funcs import get_decision_response
+
+result = get_decision_response(
+    prompt='Customer wrote: I was charged twice for order #4411.',
+    model='gemini-decision-1',
+    provider='gemini',
+    api_key='...',
+    question_type='choice',
+    instructions='Which team should handle this?',
+    criteria={'billing': 'payments and refunds', 'support': 'product questions'},
+)
+print(result['response']['choice'])
+```
+
+| provider | example model |
+| --- | --- |
+| `openai` | `gpt-6-luna` |
+| `gemini` | `gemini-decision-1` |
+| `perplexity` | `pplx-decider-v1-27b` |
+| `typesafe` | `jev-1.14.0` |
+| `cloudflare` | `clef`, `clef-flash`, `clef-omni` |
+| `openrouter` | `openai/gpt-6-luna-decisions` |
+| `databricks` | `databricks-openjev-qwen35-4b` |
+| `fireworks_ai` | `accounts/fireworks/routers/rune` |
+| `azure_ai` | `<your-deployment>` with base model `Microsoft-Decision-1` |
+| `ollama` | `tev1:0.8b`, `clef-flash` |
+
+To point at a self-hosted LiteLLM proxy, pass `api_url`:
+
+```python
+result = get_decision_response(
+    prompt='...', model='jev', provider='litellm_proxy',
+    api_url='https://litellm.example.com', api_key='sk-...',
+    question_type='noul', instructions='Is this a refund request?',
+)
+```
+
+Every provider returns the same shape: `{choice, noul, score, confidence,
+probabilities}`, so downstream code does not branch on provider. See the
+[System One Decisions guide](docs/guides/system-one.md) for the full reference.
 
 ### Agent with tools
 The `Agent` class in `npcpy` comes with a set of default tools (sh, python, edit_file, web_search, etc.)

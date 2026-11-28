@@ -16,7 +16,7 @@ def package_files(directory):
 
 base_requirements = [
     "jinja2",
-    "litellm==1.91.1",
+    "litellm==1.111.0",
     "scipy", 
     "numpy",
     "requests",
@@ -90,7 +90,7 @@ extra_files = package_files("npcpy/npc_team/")
 
 setup(
     name="npcpy",
-    version="2.1.29",
+    version="2.1.30",
     packages=find_packages(exclude=["tests*"]),
     install_requires=base_requirements,  
     extras_require={
