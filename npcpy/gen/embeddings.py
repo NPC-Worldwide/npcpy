@@ -44,11 +44,8 @@ def get_ollama_embeddings(
     for item, is_image in zip(inputs, image_mask):
         if is_image:
             if image_model is None:
-                raise ValueError(
-                    f"""Cannot embed image {item!r} with Ollama model {model!r}: """
-                    """Ollama's embedding API only accepts text. Pass image_model=<hf vision model> """
-                    """to route images to get_hf_image_embeddings, or call get_hf_image_embeddings directly."""
-                )
+                msg = f"""Cannot embed image {item!r} with Ollama model {model!r}: Ollama's embedding API only accepts text. Pass image_model=<hf vision model> to route images to get_hf_image_embeddings, or call get_hf_image_embeddings directly."""
+                raise ValueError(msg)
             image_embeddings.append(get_hf_image_embeddings([item], image_model)[0])
         else:
             response = ollama.embeddings(model=model, prompt=item)
