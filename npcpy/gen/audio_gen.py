@@ -201,11 +201,7 @@ async def openai_realtime_connect(
     url = f"wss://api.openai.com/v1/realtime?model={model}"
     headers = {"Authorization": f"Bearer {api_key}"}
 
-    try:
-        ws = await websockets.connect(url, additional_headers=headers)
-    except TypeError:
-        # websockets < 14 calls this argument extra_headers
-        ws = await websockets.connect(url, extra_headers=headers)
+    ws = await websockets.connect(url, additional_headers=headers)
 
     await ws.send(json.dumps({
         "type": "session.update",
