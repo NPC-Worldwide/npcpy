@@ -17,6 +17,8 @@ from npcpy.npc_sysenv import (
     request_user_input, 
     get_system_message,
     MINIMAX_MODELS,
+    TRUSTEDROUTER_DEFAULT_MODEL,
+    LLMTR_DEFAULT_MODEL,
 )
 
 from npcpy.gen.response import get_litellm_response
@@ -230,7 +232,7 @@ def resolve_model_provider(
         a_url = a_url or os.environ.get("CHEAPAIMODEL_API_URL") or "https://api.cheapaimodel.ai/v1"
         a_key = a_key or os.environ.get("CHEAPAIMODEL_API_KEY")
     if p == "uberllm":
-        a_url = a_url or os.environ.get("UBERLLM_API_URL") or "https://api.uberllm.dev/v1"
+        a_url = a_url or os.environ.get("UBERLLM_API_URL") or "https://api.martllm.com/v1"
         a_key = a_key or os.environ.get("UBERLLM_API_KEY")
     if p == "standardcompute":
         a_url = a_url or os.environ.get("STANDARDCOMPUTE_API_URL") or "https://api.stdcmpt.com/v1"
@@ -238,6 +240,25 @@ def resolve_model_provider(
     if p == "requesty":
         a_url = a_url or os.environ.get("REQUESTY_API_URL") or "https://router.requesty.ai/v1"
         a_key = a_key or os.environ.get("REQUESTY_API_KEY")
+    if p == "teamorouter":
+        a_url = a_url or os.environ.get("TEAMOROUTER_API_URL") or "https://api.teamorouter.com/v1"
+        a_key = a_key or os.environ.get("TEAMOROUTER_API_KEY")
+    if p == "aigrow":
+        a_url = a_url or os.environ.get("AIGROW_API_URL") or "https://aigrow.gg/v1"
+        a_key = a_key or os.environ.get("AIGROW_API_KEY")
+    if p == "onomeo":
+        a_url = a_url or os.environ.get("ONOMEO_API_URL") or "https://onomeo.com/v1"
+        a_key = a_key or os.environ.get("ONOMEO_API_KEY")
+    if p == "trustedrouter":
+        if m is None:
+            m = TRUSTEDROUTER_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("TRUSTEDROUTER_API_URL") or "https://api.trustedrouter.com/v1"
+        a_key = a_key or os.environ.get("TRUSTEDROUTER_API_KEY")
+    if p == "llmtr":
+        if m is None:
+            m = LLMTR_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("LLMTR_API_URL") or "https://llmtr.com/v1"
+        a_key = a_key or os.environ.get("LLMTR_API_KEY")
     return m, p, a_url, a_key
 
 

@@ -399,13 +399,26 @@ Do not include any additional markdown formatting or leading ```json tags in you
    inputs = {k: v.to(device) for k, v in inputs.items()}
    
        
+   temperature = kwargs.get("temperature", 0.7)
+   # transformers rejects temperature=0 when do_sample=True; use greedy
+   # decoding for temperature <= 0 and only pass sampling args when sampling.
+   do_sample = bool(temperature and temperature > 0)
+   generate_kwargs = {
+       "max_new_tokens": kwargs.get("max_tokens", kwargs.get("max_new_tokens", 256)),
+       "do_sample": do_sample,
+   }
+   if do_sample:
+       generate_kwargs["temperature"] = temperature
+       if kwargs.get("top_p") is not None:
+           generate_kwargs["top_p"] = kwargs["top_p"]
+       if kwargs.get("top_k") is not None:
+           generate_kwargs["top_k"] = kwargs["top_k"]
+
    with torch.no_grad():
        outputs = model.generate(
            **inputs,
-           max_new_tokens=256,
-           temperature=0.7,
-           do_sample=True,
            pad_token_id=tokenizer.eos_token_id,
+           **generate_kwargs,
        )
    
    response_content = tokenizer.decode(outputs[0][inputs['input_ids'].shape[1]:], skip_special_tokens=True).strip()
@@ -643,6 +656,9 @@ def get_ollama_response(
             "temperature",
             "top_p",
             "top_k",
+            "seed",
+            "frequency_penalty",
+            "presence_penalty",
             "extra_headers",
             "parallel_tool_calls",
             "response_format",
@@ -1009,10 +1025,14 @@ Do not include any additional markdown formatting or leading ```json tags in you
         temperature = kwargs.get("temperature", 0.7)
 
         # transformers rejects temperature=0 when do_sample=True; use greedy
-        # decoding for temperature <= 0 and only pass temperature when sampling.
+        # decoding for temperature <= 0 and only pass sampling args when sampling.
         generate_kwargs = {"do_sample": bool(temperature and temperature > 0)}
         if generate_kwargs["do_sample"]:
             generate_kwargs["temperature"] = temperature
+            if kwargs.get("top_p") is not None:
+                generate_kwargs["top_p"] = kwargs["top_p"]
+            if kwargs.get("top_k") is not None:
+                generate_kwargs["top_k"] = kwargs["top_k"]
 
         with torch.no_grad():
             outputs = model_with_adapter.generate(
@@ -1220,7 +1240,10 @@ Do not include any additional markdown formatting or leading ```json tags in you
         max_tokens = kwargs.get("max_tokens", kwargs.get("max_new_tokens", 512))
         temperature = kwargs.get("temperature", 0.7)
         top_p = kwargs.get("top_p", 0.0)
-        sampler = make_sampler(temp=temperature, top_p=top_p)
+        sampler_kwargs = {"temp": temperature, "top_p": top_p}
+        if kwargs.get("top_k") is not None:
+            sampler_kwargs["top_k"] = kwargs["top_k"]
+        sampler = make_sampler(**sampler_kwargs)
         out = mlx_generate(
             mlx_model, tokenizer, prompt=chat_text,
             max_tokens=max_tokens, sampler=sampler, verbose=False,
@@ -1299,12 +1322,11 @@ def get_llamacpp_response(
     }
 
     if prompt:
-        if messages and messages[-1]["role"] == "user":
-            messages[-1]["content"] = prompt
+        if result["messages"] and result["messages"][-1]["role"] == "user":
+            result["messages"][-1]["content"] = prompt
         else:
-            if not messages:
-                messages = []
-            messages.append({"role": "user", "content": prompt})
+            result["messages"].append({"role": "user", "content": prompt})
+    messages = result["messages"]
 
     try:
         n_ctx = kwargs.get("n_ctx", 32768)
@@ -1566,9 +1588,17 @@ Do not include any additional markdown formatting or leading ```json tags in you
             tokens = air_model.tokenizer(
                 chat_text, return_tensors="pt", truncation=True, max_length=2048
             )
+            # AirLLM inherits HF generate(): pass sampling args explicitly,
+            # and use greedy decoding for temperature <= 0.
+            do_sample = bool(temperature and temperature > 0)
+            generate_kwargs = {"max_new_tokens": max_tokens, "do_sample": do_sample}
+            if do_sample:
+                generate_kwargs["temperature"] = temperature
+                if kwargs.get("top_p") is not None:
+                    generate_kwargs["top_p"] = kwargs["top_p"]
             gen_out = air_model.generate(
                 tokens['input_ids'].cuda(),
-                max_new_tokens=max_tokens,
+                **generate_kwargs,
             )
             output_ids = gen_out.sequences[0] if hasattr(gen_out, 'sequences') else gen_out[0]
             response_content = air_model.tokenizer.decode(output_ids, skip_special_tokens=True)
@@ -2677,7 +2707,7 @@ def get_litellm_response(
         api_key = api_key or os.environ.get("CHEAPAIMODEL_API_KEY")
         provider = "openai"
     elif provider == 'uberllm':
-        api_url = api_url or os.environ.get("UBERLLM_API_URL") or "https://api.uberllm.dev/v1"
+        api_url = api_url or os.environ.get("UBERLLM_API_URL") or "https://api.martllm.com/v1"
         api_key = api_key or os.environ.get("UBERLLM_API_KEY")
     elif provider == 'standardcompute':
         api_url = api_url or os.environ.get("STANDARDCOMPUTE_API_URL") or "https://api.stdcmpt.com/v1"
@@ -2686,6 +2716,32 @@ def get_litellm_response(
     elif provider == 'requesty':
         api_url = api_url or os.environ.get("REQUESTY_API_URL") or "https://router.requesty.ai/v1"
         api_key = api_key or os.environ.get("REQUESTY_API_KEY")
+        provider = "openai"
+    elif provider == 'teamorouter':
+        api_url = api_url or os.environ.get("TEAMOROUTER_API_URL") or "https://api.teamorouter.com/v1"
+        api_key = api_key or os.environ.get("TEAMOROUTER_API_KEY")
+        provider = "openai"
+    elif provider == 'aigrow':
+        api_url = api_url or os.environ.get("AIGROW_API_URL") or "https://aigrow.gg/v1"
+        api_key = api_key or os.environ.get("AIGROW_API_KEY")
+        provider = "openai"
+    elif provider == 'onomeo':
+        api_url = api_url or os.environ.get("ONOMEO_API_URL") or "https://onomeo.com/v1"
+        api_key = api_key or os.environ.get("ONOMEO_API_KEY")
+        provider = "openai"
+    elif provider == 'trustedrouter':
+        model = model or "deepseek/deepseek-v4-flash"
+        api_url = api_url or os.environ.get("TRUSTEDROUTER_API_URL") or "https://api.trustedrouter.com/v1"
+        api_key = api_key or os.environ.get("TRUSTEDROUTER_API_KEY")
+        if not api_key:
+            raise ValueError("TrustedRouter requires TRUSTEDROUTER_API_KEY or an explicit api_key.")
+        provider = "openai"
+    elif provider == 'llmtr':
+        model = model or "qwen/qwen3.8-flash"
+        api_url = api_url or os.environ.get("LLMTR_API_URL") or "https://llmtr.com/v1"
+        api_key = api_key or os.environ.get("LLMTR_API_KEY")
+        if not api_key:
+            raise ValueError("LLMTR requires LLMTR_API_KEY or an explicit api_key.")
         provider = "openai"
 
     if attachments:
@@ -2898,6 +2954,9 @@ def get_litellm_response(
         for key, value in kwargs.items():
             if minimax_direct and key in minimax_reasoning:
                 continue
+            if key == "extra_body" and isinstance(value, dict):
+                api_params["extra_body"] = {**(api_params.get("extra_body") or {}), **value}
+                continue
             if key in [
                 "stop", "temperature", "top_p", "max_tokens", "max_completion_tokens",
                 "seed", "frequency_penalty", "presence_penalty", "logit_bias",
@@ -3015,6 +3074,13 @@ def get_litellm_response(
             if hasattr(resp.choices[0].message, 'tool_calls') and resp.choices[0].message.tool_calls:
                 raw_tcs = resp.choices[0].message.tool_calls
                 result["tool_calls"] = raw_tcs
+                # Providers with thinking mode (DeepSeek, Anthropic) require the
+                # reasoning to be sent back with the tool-call turn; plain
+                # answers keep the history unchanged.
+                for _key in ("reasoning_content", "thinking_blocks"):
+                    _val = getattr(resp.choices[0].message, _key, None)
+                    if _val:
+                        assistant_msg[_key] = _val
                 tc_dicts = []
                 for tc in raw_tcs:
                     if isinstance(tc, dict):

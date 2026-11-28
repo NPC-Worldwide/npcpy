@@ -193,6 +193,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 
 | Provider | Example Model | Notes |
 |----------|--------------|-------|
+| `aigrow` | `claude-haiku-5.5` | [AIGROW](https://aigrow.gg/ai-api) prepaid OpenAI-compatible API for Claude, GPT, Gemini, Grok, Qwen and Kimi models under plain IDs (`GET https://aigrow.gg/v1/models`); requires `AIGROW_API_KEY`, optional `AIGROW_API_URL` override |
 | `airllm` | `Qwen/Qwen2.5-7B-Instruct` | Layer-by-layer local inference |
 | `anthropic` | `claude-sonnet-4` | Requires `ANTHROPIC_API_KEY` |
 | `api-route` (alias `api_route`) | `gpt-6.1-sol` | [API Route](https://api-route.com) OpenAI-compatible gateway; requires `API_ROUTE_API_KEY`, optional `API_ROUTE_API_URL` override |
@@ -205,15 +206,19 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `llamacpp` | path to GGUF file | Direct llama.cpp binding |
 | `lmstudio` | local model name | OpenAI-compatible on port 1234 |
 | `lora` | path to adapter | LoRA fine-tuned adapters |
+| `llmtr` | `qwen/qwen3.8-flash` | [LLMTR](https://llmtr.com) prepaid OpenAI-compatible gateway using `vendor/model` IDs (`GET https://llmtr.com/v1/models`); requires `LLMTR_API_KEY`, optional `LLMTR_API_URL` override |
 | `obscurify` | `deepseek/deepseek-v4-flash` | [Obscurify.ai](https://obscurify.ai/?utm_source=npcpy) privacy-focused OpenAI-compatible API, 200+ models; requires `OBSCURIFY_API_KEY`, optional `OBSCURIFY_API_URL` override |
 | `ollama` | `llama3.2`, `gemma3:4b` | Local models, default provider |
+| `onomeo` | `deepseek-v4.1-flash` | [onomeo](https://onomeo.com) OpenAI-compatible API for Claude, GPT, DeepSeek and free models under plain IDs (`GET https://onomeo.com/v1/models` with a key); requires `ONOMEO_API_KEY`, optional `ONOMEO_API_URL` override |
 | `openai` | `gpt-4o`, `gpt-4o-mini` | Requires `OPENAI_API_KEY` |
 | `openai` | `orcarouter/auto` | [OrcaRouter](https://www.orcarouter.ai) gateway: set `api_url` to `https://api.orcarouter.ai/v1` with a `sk-orca-` key |
 | `opper` | `claude-sonnet-4-6` | [Opper](https://opper.ai) EU-hosted OpenAI-compatible gateway; requires `OPPER_API_KEY`, optional `OPPER_API_URL` override |
 | `requesty` | `openai/gpt-4o-mini` | [Requesty](https://www.requesty.ai/models) OpenAI-compatible router in front of first-party providers, using `vendor/model` IDs; requires `REQUESTY_API_KEY`, optional `REQUESTY_API_URL` override (for example `https://router.eu.requesty.ai/v1` for the EU endpoint) |
 | `runcrate` | `deepseek-ai/DeepSeek-V4.1-Flash` | [Runcrate](https://www.runcrate.ai/?utm_source=npcpy&utm_medium=directory&utm_campaign=gpu_pricing) OpenAI-compatible API for open models; requires `RUNCRATE_API_KEY`, optional `RUNCRATE_API_URL` override |
 | `standardcompute` | `StandardCompute` | [Standard Compute](https://standardcompute.com/?utm_source=npcpy) OpenAI-compatible gateway; the `StandardCompute` model routes each request to the cheapest enabled model that can handle it, with automatic fallback, or pin an ID from `GET https://api.stdcmpt.com/v1/models`; requires `STANDARDCOMPUTE_API_KEY`, optional `STANDARDCOMPUTE_API_URL` override |
+| `teamorouter` | `glm-5.3` | [TeamoRouter](https://teamorouter.com) OpenAI-compatible gateway for GLM, Kimi, DeepSeek, Qwen, Claude, GPT and Gemini, using plain model IDs such as `glm-5.3` or `claude-sonnet-5-5`; requires `TEAMOROUTER_API_KEY`, optional `TEAMOROUTER_API_URL` override |
 | `transformers` | HuggingFace model ID | Full HuggingFace transformers |
-| `uberllm` | `deepseek/deepseek-v4.1-flash` | [UberLLM](https://uberllm.dev/models) OpenAI-compatible gateway for text models under `vendor/model` IDs; requires `UBERLLM_API_KEY`, optional `UBERLLM_API_URL` override |
+| `trustedrouter` | `deepseek/deepseek-v4-flash`, `trustedrouter/zdr` | [TrustedRouter](https://trustedrouter.com) privacy-focused OpenAI-compatible gateway running in hardware-attested Confidential Space TEEs with live `/v1/models` discovery, `trustedrouter/*` privacy presets, and optional `extra_body={"min_privacy": ...}` floors; requires `TRUSTEDROUTER_API_KEY`, optional `TRUSTEDROUTER_API_URL` override |
+| `uberllm` | `deepseek/deepseek-v4.1-flash` | [MartLLM](https://martllm.com/models) OpenAI-compatible gateway for text models under `vendor/model` IDs; requires `UBERLLM_API_KEY`, optional `UBERLLM_API_URL` override |
 
 If no provider is specified and no NPC is given, npcpy defaults to `ollama` with `llama3.2` (or `llava:7b` if images are present).

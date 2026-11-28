@@ -1141,6 +1141,16 @@ model_path = run_sft(X_train, y_train, config=sft_config, format_style="llama")
 
 Works with all major LLM providers through LiteLLM: `airllm`, `anthropic`, `deepseek`, `gemini`, `ollama`, `openai`, `openai-like`, and more.
 
+<details><summary>AIGROW</summary>
+
+Set `AIGROW_API_KEY` and use `provider="aigrow"` with a model ID from AIGROW's public model list (`GET https://aigrow.gg/v1/models`, no key needed, per-token prices included), for example `claude-haiku-5.5`, `gpt-6.2-sol` or `gemini-4-neon`. IDs are plain slugs without a vendor prefix. Requests go to the OpenAI-compatible Base URL `https://aigrow.gg/v1`; set `AIGROW_API_URL` to override it. Usage is prepaid; keys are created in the [AIGROW dashboard](https://aigrow.gg/dashboard/api).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="claude-haiku-5.5", provider="aigrow")
+print(response["response"])
+```
+
+</details>
 <details><summary>API Route</summary>
 
 Set `API_ROUTE_API_KEY` and use `provider="api-route"` with an exact model ID from your account's authenticated `GET /v1/models` response, for example `gpt-6.1-sol`. [API Route](https://api-route.com) uses the OpenAI-compatible Base URL `https://global.api-route.com/v1`; set `API_ROUTE_API_URL` to override it. The alias `api_route` is also accepted. Explicit `api_url` and `api_key` arguments take precedence.
@@ -1193,6 +1203,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>LLMTR</summary>
+
+Set `LLMTR_API_KEY` and use `provider="llmtr"` with a `vendor/model` ID from LLMTR's public model list (`GET https://llmtr.com/v1/models`), for example `qwen/qwen3.8-flash` (default), `qwen/qwen3.8-max` or `mistral/devstral-medium-latest`. Requests go to the OpenAI-compatible Base URL `https://llmtr.com/v1`; set `LLMTR_API_URL` to override it. Usage is prepaid; keys are created in the [LLMTR dashboard](https://llmtr.com/dashboard/keys).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="qwen/qwen3.8-flash", provider="llmtr")
+print(response["response"])
+```
+
+</details>
 <details><summary>MiniMax</summary>
 
 Set `MINIMAX_API_KEY` and use `provider="minimax"`. When no model is configured, `MiniMax-M3.1-Flash` is the default; the model list offers it first, followed by `MiniMax-M3`. Explicit saved or custom model IDs remain supported, including legacy IDs. The optional `MINIMAX_API_URL` setting selects the region and compatible protocol; it defaults to the global OpenAI-compatible Base URL.
@@ -1213,6 +1233,16 @@ Set `OBSCURIFY_API_KEY` and use `provider="obscurify"` with a model ID from the 
 
 ```python
 response = get_llm_response("Say hello in one short sentence.", model="deepseek/deepseek-v4-flash", provider="obscurify")
+print(response["response"])
+```
+
+</details>
+<details><summary>onomeo</summary>
+
+Set `ONOMEO_API_KEY` and use `provider="onomeo"` with a model ID from onomeo's model list (`GET https://onomeo.com/v1/models` with your key, or the [models page](https://onomeo.com/models)), for example `deepseek-v4.1-flash`, `claude-sonnet-5.5` or `gpt-6.1-sol`. IDs are plain slugs without a vendor prefix. Requests go to the OpenAI-compatible Base URL `https://onomeo.com/v1`; set `ONOMEO_API_URL` to override it. Free models are available within limits; paid models are charged to a prepaid balance. Keys are created in the [onomeo dashboard](https://onomeo.com/dashboard).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="deepseek-v4.1-flash", provider="onomeo")
 print(response["response"])
 ```
 
@@ -1247,9 +1277,29 @@ print(response["response"])
 ```
 
 </details>
-<details><summary>UberLLM</summary>
+<details><summary>TeamoRouter</summary>
 
-Set `UBERLLM_API_KEY` and use `provider="uberllm"` with a `vendor/model` ID from UberLLM's public model list (`GET https://api.uberllm.dev/v1/models`), for example `deepseek/deepseek-v4.1-flash`, `openai/gpt-5.4-mini` or `anthropic/claude-sonnet-4.6`. Requests go to the OpenAI-compatible base URL `https://api.uberllm.dev/v1`; set `UBERLLM_API_URL` to override it. Usage is prepaid and billed per request (failed requests are not billed); per-model prices are on the [model list](https://uberllm.dev/models) and keys are created at [uberllm.dev/signup](https://uberllm.dev/signup). See the [quickstart](https://uberllm.dev/docs/quickstart).
+Set `TEAMOROUTER_API_KEY` and use `provider="teamorouter"` with a model ID from TeamoRouter's model list (`GET https://api.teamorouter.com/v1/models` with your key), for example `glm-5.3`, `deepseek-v4-pro`, `kimi-k3.1-pro` or `claude-sonnet-5-5`. Requests go to the OpenAI-compatible Base URL `https://api.teamorouter.com/v1`; set `TEAMOROUTER_API_URL` to override it. Keys are created in the [TeamoRouter dashboard](https://teamorouter.com/dashboard?tab=api-keys).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="glm-5.3", provider="teamorouter")
+print(response["response"])
+```
+
+</details>
+<details><summary>TrustedRouter</summary>
+
+Set `TRUSTEDROUTER_API_KEY` and use `provider="trustedrouter"` with any model ID from TrustedRouter's live public catalog (`GET https://api.trustedrouter.com/v1/models`), for example `deepseek/deepseek-v4-flash` (default) or privacy presets such as `trustedrouter/zdr`, `trustedrouter/e2e`, and `trustedrouter/auto` (or `nyte/*` aliases). Requests go through hardware-attested Confidential Space TEEs at `https://api.trustedrouter.com/v1`; set `TRUSTEDROUTER_API_URL` to override it, and pass `extra_body={"min_privacy": 2}` to enforce a minimum privacy floor per request. Keys are created at [trustedrouter.com](https://trustedrouter.com).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="trustedrouter/zdr", provider="trustedrouter")
+print(response["response"])
+```
+
+</details>
+<details><summary>MartLLM</summary>
+
+Set `UBERLLM_API_KEY` and use `provider="uberllm"` with a `vendor/model` ID from MartLLM's public model list (`GET https://api.martllm.com/v1/models`), for example `deepseek/deepseek-v4.1-flash`, `openai/gpt-5.4-mini` or `anthropic/claude-sonnet-4.6`. Requests go to the OpenAI-compatible base URL `https://api.martllm.com/v1`; set `UBERLLM_API_URL` to override it. Usage is prepaid and billed per request (failed requests are not billed); per-model prices are on the [model list](https://martllm.com/models) and keys are created at [martllm.com/signup](https://martllm.com/signup). See the [quickstart](https://martllm.com/docs/quickstart).
 
 ```python
 response = get_llm_response("Say hello in one short sentence.", model="deepseek/deepseek-v4.1-flash", provider="uberllm")
