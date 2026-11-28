@@ -79,6 +79,7 @@ voice_requirements = [
     "pygame",
     "faster_whisper",
     "pyttsx3",
+    "websockets>=14",
 ]
 
 system1_requirements = [
