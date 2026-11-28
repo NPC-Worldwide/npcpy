@@ -59,7 +59,7 @@ class MockDecisionsHandler(BaseHTTPRequestHandler):
             payload = {
                 "model": body.get("model"),
                 "answers": answers,
-                "usage": {"input_tokens": 96, "output_tokens": 0},
+                "usage": {"input_tokens": 96, "output_tokens": 0, "total_tokens": 96},
             }
         else:
             answers = {
@@ -69,7 +69,12 @@ class MockDecisionsHandler(BaseHTTPRequestHandler):
             payload = {
                 "model": body.get("model"),
                 "answers": answers,
-                "usage": {"input_tokens": 96, "total_output_tokens": 0},
+                "usage": {
+                    "input_tokens": 96,
+                    "output_tokens": 0,
+                    "total_output_tokens": 0,
+                    "total_tokens": 96,
+                },
             }
         self._send(200, payload)
 

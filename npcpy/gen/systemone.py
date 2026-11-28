@@ -366,8 +366,8 @@ class OllamaSystem1Client:
     """System One predictor backed by a local Ollama server.
 
     Exposes the same ``choice``/``noul``/``score``/``predict`` surface as
-    :class:`npcpy.ft.system1.System1Predictor` so it can be dropped into
-    :class:`npcpy.gen.decision.DecisionSystem1`.
+    :class:`npcpy.ft.system1.System1Predictor`, so it can be passed as the
+    ``predictor`` to those helpers.
     """
 
     backend = "ollama"

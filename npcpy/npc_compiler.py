@@ -722,9 +722,8 @@ class Jinx:
             "decision_noul": npy.gen.decision.decision_noul,
             "decision_predict": npy.gen.decision.decision_predict,
             "decision_route": npy.gen.decision.decision_route,
-            "DecisionSystem1": npy.gen.decision.DecisionSystem1,
-            "DecisionQuestion": npy.gen.decision.DecisionQuestion,
-            "DecisionRouter": npy.gen.decision.DecisionRouter,
+            "get_decision_response": npy.llm_funcs.get_decision_response,
+            "list_decision_models": npy.gen.decision.list_decision_models,
         }
         
         if extra_globals:
