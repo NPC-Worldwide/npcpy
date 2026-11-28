@@ -61,6 +61,42 @@ _DECISION_PROVIDERS = {
 }
 
 
+_OLLAMA_PROVIDER_ALIASES = {"ollama", "systemone", "system_one", "system-1", "jev"}
+_NAMED_PROVIDERS = _DECISION_PROVIDERS | {"ollama"}
+
+
+def _resolve_provider(
+    provider: Optional[str] = None,
+    backend: Optional[str] = None,
+) -> Optional[str]:
+    """Resolve a named decision provider, mirroring ``get_llm_response``.
+
+    ``provider=`` accepts the same values it does in
+    :func:`npcpy.llm_funcs.get_llm_response`. ``backend=`` is a deprecated alias
+    for the same argument.
+
+    Returns the canonical provider name, or ``None`` when neither was given --
+    in which case a locally trained classifier is used (pass ``model_path=``).
+    """
+    raw = provider if provider is not None else backend
+    if raw is None:
+        return None
+    key = str(raw).strip().lower()
+    if key in _OLLAMA_PROVIDER_ALIASES:
+        return "ollama"
+    if key in _DECISION_PROVIDERS:
+        return key
+    raise ValueError(
+        f"Unknown decision provider: {raw!r}. Expected one of: "
+        f"{', '.join(sorted(_NAMED_PROVIDERS))}."
+    )
+
+
+def _resolve_backend(backend: Optional[str]) -> Optional[str]:
+    """Deprecated alias for :func:`_resolve_provider` (kept for ``npcpy.serve``)."""
+    return _resolve_provider(backend=backend)
+
+
 class DecisionError(RuntimeError):
     """Raised when a decision request fails or is misconfigured."""
 
@@ -228,12 +264,17 @@ def _parse_answer(answer: Dict[str, Any]) -> Dict[str, Any]:
             total = sum(probs.values())
             if total > 0:
                 score = sum(float(k) * v for k, v in probs.items() if _is_number(k)) / total
-        return {
+        parsed = {
             "type": "score",
             "score": float(score or 0.0),
             "confidence": float(confidence or 0.0),
             "probabilities": probs,
         }
+        # Keep the rubric labels: a score index is not interpretable without them.
+        legend = answer.get("legend")
+        if isinstance(legend, dict):
+            parsed["legend"] = {str(k): v for k, v in legend.items()}
+        return parsed
     return {"type": qtype, "confidence": float(confidence or 0.0), "probabilities": probs}
 
 
@@ -462,7 +503,21 @@ def get_ollama_decision(
     if not HAS_OLLAMA and requests is None:
         raise DecisionError("ollama or requests is required for ollama decision provider")
 
-    base_url = (api_url or os.environ.get("OLLAMA_HOST") or "http://localhost:11434").rstrip("/")
+    # Same resolution order the System One client uses, including its default,
+    # so this path behaves like the rest of the library when no model is named.
+    from npcpy.gen.systemone import DEFAULT_MODEL as _SYSTEMONE_DEFAULT_MODEL
+
+    model = (
+        model
+        or os.environ.get("NPCPY_SYSTEM1_OLLAMA_MODEL")
+        or _SYSTEMONE_DEFAULT_MODEL
+    )
+    base_url = (
+        api_url
+        or os.environ.get("NPCPY_OLLAMA_BASE_URL")
+        or os.environ.get("OLLAMA_HOST")
+        or "http://localhost:11434"
+    ).rstrip("/")
     instructions = instructions or "Choose the best answer."
 
     payload = _build_systemone_payload(
@@ -505,29 +560,105 @@ def get_ollama_decision(
 # High-level dispatcher (internal, called from npcpy.llm_funcs)
 # --------------------------------------------------------------------------- #
 
+def _get_local_predictor(model_path: Optional[str] = None) -> Any:
+    """Load a locally trained system1 predictor.
+
+    Resolution order matches the rest of the library: an explicit path, then
+    NPCPY_DECISION_MODEL from the environment.
+    """
+    from npcpy.ft.system1 import load_system1
+
+    path = model_path or os.environ.get("NPCPY_DECISION_MODEL")
+    if not path:
+        return None
+    return load_system1(path)
+
+
+def _request_local_decision(
+    predictor: Any,
+    prompt: Union[str, Dict[str, Any], List[Any]],
+    question_type: str,
+    instructions: Optional[str],
+    criteria: Optional[Any],
+) -> Dict[str, Any]:
+    """Answer using a locally trained system1 predictor."""
+    from npcpy.ft.system1 import choice as _s1_choice
+    from npcpy.ft.system1 import noul as _s1_noul
+    from npcpy.ft.system1 import score as _s1_score
+
+    if question_type == "choice":
+        result = _s1_choice(prompt, instructions or "", criteria, predictor=predictor)
+        return {
+            "type": "choice",
+            "choice": result.choice,
+            "confidence": float(getattr(result, "confidence", 0.0) or 0.0),
+            "probabilities": dict(getattr(result, "probabilities", {}) or {}),
+        }
+    if question_type == "noul":
+        result = _s1_noul(prompt, instructions or "", predictor=predictor)
+        return {
+            "type": "noul",
+            "noul": float(getattr(result, "noul", 0.0) or 0.0),
+            "confidence": float(getattr(result, "confidence", 0.0) or 0.0),
+            "probabilities": dict(getattr(result, "probabilities", {}) or {}),
+        }
+    if question_type == "score":
+        result = _s1_score(prompt, instructions or "", criteria, predictor=predictor)
+        return {
+            "type": "score",
+            "score": float(getattr(result, "score", 0.0) or 0.0),
+            "confidence": float(getattr(result, "confidence", 0.0) or 0.0),
+            "probabilities": dict(getattr(result, "probabilities", {}) or {}),
+        }
+    raise DecisionError(f"Unsupported question type for a local model: {question_type!r}")
+
+
 def decision_request(
     prompt: Union[str, Dict[str, Any], List[Any]],
-    model: str,
-    provider: str,
+    model: Optional[str] = None,
+    provider: Optional[str] = None,
     api_key: Optional[str] = None,
     api_url: Optional[str] = None,
     question_type: str = "choice",
     instructions: Optional[str] = None,
     criteria: Optional[Any] = None,
+    model_path: Optional[str] = None,
     **kwargs,
 ) -> Dict[str, Any]:
-    """Dispatch a decision request to the appropriate provider-specific helper."""
-    if not model:
-        raise DecisionError("model is required for decision_request")
+    """Dispatch a decision request to the appropriate backend.
+
+    Three backends, resolved in this order:
+
+    1. ``model_path`` (or ``NPCPY_DECISION_MODEL``) -- a locally trained
+       system1 predictor, needs no provider.
+    2. ``provider="ollama"`` -- a local Ollama System One model.
+    3. any other provider -- LiteLLM's hosted decision routes.
+    """
+    predictor = _get_local_predictor(model_path)
+    if predictor is not None:
+        return _request_local_decision(predictor, prompt, question_type, instructions, criteria)
+
     if not provider:
-        raise DecisionError("provider is required for decision_request")
+        raise DecisionError(
+            "provider is required for decision_request "
+            "(or pass model_path / set NPCPY_DECISION_MODEL for a local model)"
+        )
 
     key = str(provider).strip().lower()
     if key in {"ollama", "systemone", "system_one", "system-1", "jev"}:
+        # The Ollama helper resolves its own model/base URL from the
+        # NPCPY_SYSTEM1_OLLAMA_* and OLLAMA_HOST env vars, so a bare
+        # provider="ollama" is a valid request.
         return get_ollama_decision(
             prompt, model, api_url=api_url,
             question_type=question_type, instructions=instructions, criteria=criteria,
             api_key=api_key, **kwargs,
+        )
+
+    if not model:
+        raise DecisionError(
+            "model is required for decision_request "
+            "(or pass model_path / set NPCPY_DECISION_MODEL for a local model)"
         )
     return get_litellm_decision(
         prompt, model, provider,
@@ -728,25 +859,37 @@ def decision_predict(
     api_key: Optional[str] = None,
     **kwargs,
 ) -> Dict[str, Any]:
-    """Predict multiple named questions at once; returns a plain dict of answers.
+    """Answer several named questions about one state.
 
-    Only a single named question is supported by the current flat implementation;
-    the first question in the list is used.
+    Returns ``{"answers": {name: answer, ...}}``. Each entry carries its own
+    ``type`` plus the fields that type produces (``choice``/``noul``/``score``,
+    ``confidence``, ``probabilities``). A question that fails is reported as
+    ``{"type": "error", "error": ...}`` rather than aborting the whole batch.
     """
     if not questions:
         raise DecisionError("questions list is empty")
-    q = questions[0]
-    return decision_request(
-        prompt=state,
-        model=model or "",
-        provider=provider or "",
-        api_key=api_key,
-        api_url=api_url,
-        question_type=q.get("type", "choice"),
-        instructions=q.get("instructions", ""),
-        criteria=q.get("criteria"),
-        **kwargs,
-    )
+
+    answers: Dict[str, Any] = {}
+    for q in questions:
+        name = q.get("name") or "default"
+        try:
+            answer = decision_request(
+                prompt=state,
+                model=model,
+                provider=provider,
+                api_key=api_key,
+                api_url=api_url,
+                question_type=q.get("type", "choice"),
+                instructions=q.get("instructions", ""),
+                criteria=q.get("criteria"),
+                **kwargs,
+            )
+        except Exception as exc:
+            answers[name] = {"type": "error", "error": str(exc)}
+            continue
+        answers[name] = answer
+
+    return {"answers": answers}
 
 
 def decision_route(

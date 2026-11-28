@@ -16,7 +16,13 @@ MEDIA_INDICES = {18}
 # swaps every model=/provider= literal for a chat model, which a decision
 # endpoint rejects. Opt in with NPC_README_DECISIONS=1 to execute them.
 RUN_DECISIONS = os.environ.get("NPC_README_DECISIONS", "0").lower() in ("1", "true", "yes")
-DECISION_MARKERS = ("DecisionSystem1", "decision_choice", "decision_route", "decision_noul")
+DECISION_MARKERS = (
+    "get_decision_response",
+    "decision_choice",
+    "decision_route",
+    "decision_noul",
+    "decision_score",
+)
 TEST_MODEL = os.environ.get("NPC_README_TEST_MODEL", "kimi-k2.7-code:cloud")
 TEST_PROVIDER = os.environ.get("NPC_README_TEST_PROVIDER", "ollama")
 

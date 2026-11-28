@@ -75,6 +75,7 @@ from npcpy.gen.decision import (
     decision_route,
     list_decision_models,
     load_decision_model,
+    _resolve_backend,
 )
 try:
     import litellm
