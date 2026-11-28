@@ -23,42 +23,44 @@ def _is_image_path(item) -> bool:
     )
 
 
+def _ollama_multimodal_input(item):
+    """Shape one input for /api/embed: text stays a string, image paths become
+    {"image": <base64>} as documented by EmbedRequest.Input."""
+    if not _is_image_path(item):
+        return item
+    import base64
+    with open(item, "rb") as f:
+        return {"image": base64.b64encode(f.read()).decode("ascii")}
+
+
 def get_ollama_embeddings(
     inputs: List[str],
     model: str = "nomic-embed-text",
-    image_model: Optional[str] = None,
+    host: Optional[str] = None,
 ) -> List[List[float]]:
-    """Generate embeddings using Ollama's embedding API, which only accepts text.
+    """Generate embeddings using Ollama's /api/embed endpoint.
 
-    Image paths cannot be embedded by any Ollama embedding model. When an image
-    path is encountered:
-      - if image_model is given, images are routed to get_hf_image_embeddings(image_model)
-      - otherwise a ValueError naming the model is raised before any request is made.
-    Text inputs are always embedded with Ollama and are unaffected by image_model.
+    Text inputs are sent as strings. A path to an existing image file is sent as
+    {"image": <base64>} for multimodal embedding models (Ollama >= 0.40.4);
+    models without image support fail with the server's error rather than
+    silently embedding the path text.
     """
-    import ollama
+    from ollama import Client
 
-    image_mask = [_is_image_path(item) for item in inputs]
-    text_embeddings = []
-    image_embeddings = []
-    for item, is_image in zip(inputs, image_mask):
-        if is_image:
-            if image_model is None:
-                msg = f"""Cannot embed image {item!r} with Ollama model {model!r}: Ollama's embedding API only accepts text. Pass image_model=<hf vision model> to route images to get_hf_image_embeddings, or call get_hf_image_embeddings directly."""
-                raise ValueError(msg)
-            image_embeddings.append(get_hf_image_embeddings([item], image_model)[0])
-        else:
-            response = ollama.embeddings(model=model, prompt=item)
-            text_embeddings.append(response["embedding"])
+    shaped = [_ollama_multimodal_input(item) for item in inputs]
+    client = Client(host=host) if host else Client()
 
-    if not image_embeddings:
-        return text_embeddings
+    if all(isinstance(item, str) for item in shaped):
+        return client.embed(model=model, input=shaped).embeddings
 
-    # Reassemble in the caller's original order.
-    out, text_iter, image_iter = [], iter(text_embeddings), iter(image_embeddings)
-    for is_image in image_mask:
-        out.append(next(image_iter) if is_image else next(text_iter))
-    return out
+    # The typed client (<=0.6.x) rejects dict input, but the server accepts it.
+    response = client._request(
+        dict,
+        "POST",
+        "/api/embed",
+        json={"model": model, "input": shaped},
+    )
+    return response["embeddings"]
 
 def get_openai_embeddings(
     texts: List[str], model: str = "text-embedding-3-small"
