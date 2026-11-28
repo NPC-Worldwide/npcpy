@@ -10,22 +10,57 @@ try:
 except Exception:
     pass
 
-def get_ollama_embeddings(
-    inputs: List[str], model: str = "nomic-embed-text"
-) -> List[List[float]]:
-    """Generate embeddings using Ollama. Supports both text prompts and image file paths.
-    If an input is a path to an existing image file, it is embedded as an image; otherwise as text."""
-    import os
-    import ollama
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp")
 
-    embeddings = []
-    for item in inputs:
-        if os.path.exists(item) and item.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp")):
-            response = ollama.embed(model=model, input=item)
-        else:
-            response = ollama.embeddings(model=model, prompt=item)
-        embeddings.append(response["embedding"])
-    return embeddings
+
+def _is_image_path(item) -> bool:
+    """True if item is a path to an existing image file on disk."""
+    import os
+    return (
+        isinstance(item, str)
+        and item.lower().endswith(IMAGE_EXTENSIONS)
+        and os.path.exists(item)
+    )
+
+
+def _ollama_multimodal_input(item):
+    """Shape one input for /api/embed: text stays a string, image paths become
+    {"image": <base64>} as documented by EmbedRequest.Input."""
+    if not _is_image_path(item):
+        return item
+    import base64
+    with open(item, "rb") as f:
+        return {"image": base64.b64encode(f.read()).decode("ascii")}
+
+
+def get_ollama_embeddings(
+    inputs: List[str],
+    model: str = "nomic-embed-text",
+    host: Optional[str] = None,
+) -> List[List[float]]:
+    """Generate embeddings using Ollama's /api/embed endpoint.
+
+    Text inputs are sent as strings. A path to an existing image file is sent as
+    {"image": <base64>} for multimodal embedding models (Ollama >= 0.40.4);
+    models without image support fail with the server's error rather than
+    silently embedding the path text.
+    """
+    from ollama import Client
+
+    shaped = [_ollama_multimodal_input(item) for item in inputs]
+    client = Client(host=host) if host else Client()
+
+    if all(isinstance(item, str) for item in shaped):
+        return client.embed(model=model, input=shaped).embeddings
+
+    # The typed client (<=0.6.x) rejects dict input, but the server accepts it.
+    response = client._request(
+        dict,
+        "POST",
+        "/api/embed",
+        json={"model": model, "input": shaped},
+    )
+    return response["embeddings"]
 
 def get_openai_embeddings(
     texts: List[str], model: str = "text-embedding-3-small"
