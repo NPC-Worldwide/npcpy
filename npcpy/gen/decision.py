@@ -785,3 +785,158 @@ def decision_route(
         "probabilities": result.get("probabilities", {}),
         "tiers": tiers,
     }
+
+
+# --------------------------------------------------------------------------- #
+# Decision model catalog
+# --------------------------------------------------------------------------- #
+
+def _ollama_is_decision_model(model: str, base_url: str = "http://localhost:11434") -> bool:
+    """Whether Ollama reports this model as a decision (System One) model.
+
+    Ollama exposes a capability list on ``/api/show``. Only models whose
+    ``capabilities`` include ``decision`` speak the System One endpoint; plain
+    completion, embedding and vision models must not be offered here.
+    """
+    payload = {"model": model}
+
+    if HAS_OLLAMA and hasattr(ollama, "show"):
+        try:
+            info = ollama.show(model=model)
+            if isinstance(info, dict):
+                caps = info.get("capabilities")
+                if isinstance(caps, (list, tuple)):
+                    return "decision" in [str(c).lower() for c in caps]
+        except Exception as e:
+            logger.debug("ollama.show(%s) failed: %s", model, e)
+
+    if requests is not None:
+        try:
+            resp = requests.post(f"{base_url.rstrip('/')}/api/show", json=payload, timeout=5)
+            resp.raise_for_status()
+            caps = (resp.json() or {}).get("capabilities")
+            if isinstance(caps, (list, tuple)):
+                return "decision" in [str(c).lower() for c in caps]
+        except Exception as e:
+            logger.debug("ollama /api/show(%s) failed: %s", model, e)
+
+    return False
+
+
+def list_decision_models(
+    include_ollama: bool = True,
+    ollama_api_url: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Enumerate the decision models available to this machine.
+
+    Decision models are NOT the same catalog as chat/LLM models
+    (``~/.incognide/models.yaml``). They come from two places:
+
+    * LiteLLM's model cost map, which marks models whose ``mode`` is
+      ``decisions`` or ``evaluation``.
+    * A local Ollama server, whose decision models expose a decision
+      ``renderer``/``parser`` and the System One endpoint.
+
+    Returns a list of ``{"model", "provider", "label", "source"}`` records.
+    """
+    out: List[Dict[str, Any]] = []
+    seen = set()
+
+    def add(model: str, provider: str, source: str, label: Optional[str] = None):
+        key = (provider.lower(), model)
+        if key in seen or not model:
+            return
+        seen.add(key)
+        out.append({
+            "model": model,
+            "provider": provider.lower(),
+            "label": label or model,
+            "source": source,
+        })
+
+    try:
+        from litellm import model_cost as _model_cost
+        for name, info in (_model_cost or {}).items():
+            if not isinstance(info, dict):
+                continue
+            if str(info.get("mode", "")).lower() not in {"decisions", "evaluation"}:
+                continue
+            provider = str(info.get("litellm_provider") or name.split("/", 1)[0])
+            add(name, provider, "litellm")
+    except Exception as e:  # pragma: no cover - catalog is best-effort
+        logger.debug("LiteLLM decision catalog unavailable: %s", e)
+
+    if include_ollama:
+        base = (ollama_api_url or os.environ.get("OLLAMA_HOST") or "http://localhost:11434").rstrip("/")
+        installed: List[str] = []
+        if HAS_OLLAMA and hasattr(ollama, "list"):
+            try:
+                listing = ollama.list()
+                entries = listing.get("models", []) if isinstance(listing, dict) else getattr(listing, "models", [])
+                for entry in entries:
+                    name = None
+                    if isinstance(entry, dict):
+                        name = entry.get("model") or entry.get("name")
+                    else:
+                        name = getattr(entry, "model", None) or getattr(entry, "name", None)
+                    if name:
+                        installed.append(name)
+            except Exception as e:
+                logger.debug("ollama.list failed: %s", e)
+        if not installed and requests is not None:
+            try:
+                resp = requests.get(f"{base}/v1/models", timeout=5)
+                resp.raise_for_status()
+                for entry in resp.json().get("data", []):
+                    name = entry.get("id")
+                    if name:
+                        installed.append(name)
+            except Exception as e:
+                logger.debug("ollama /v1/models failed: %s", e)
+
+        # Only models Ollama actually advertises as decision-capable are decision
+        # models. Everything else installed (chat, embedding, vision, ...) belongs
+        # to the LLM catalog and must not appear here.
+        for name in installed:
+            if not _ollama_is_decision_model(name, base):
+                continue
+            add(name, "ollama", "ollama", label=f"{name} (local)")
+
+    return out
+
+
+def _cli(argv: Optional[List[str]] = None) -> int:
+    """Console entrypoint: ``python -m npcpy.gen.decision <command>``.
+
+    Only ``list-models`` is exposed; it prints the decision-model catalog as a
+    single JSON object on stdout so a parent process can consume it.
+    """
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="python -m npcpy.gen.decision")
+    sub = parser.add_subparsers(dest="command")
+
+    list_parser = sub.add_parser("list-models", help="List available decision models as JSON")
+    list_parser.add_argument("--no-ollama", action="store_true", help="Skip local Ollama discovery")
+    list_parser.add_argument("--ollama-api-url", default=None, help="Ollama base URL")
+
+    args = parser.parse_args(argv)
+
+    if args.command == "list-models":
+        try:
+            models = list_decision_models(
+                include_ollama=not args.no_ollama,
+                ollama_api_url=args.ollama_api_url,
+            )
+            print(json.dumps({"models": models, "count": len(models)}, default=str))
+            return 0
+        except Exception as exc:
+            print(json.dumps({"models": [], "error": str(exc)}))
+            return 1
+
+    parser.print_help()
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli())

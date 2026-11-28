@@ -73,6 +73,7 @@ from npcpy.gen.decision import (
     decision_score,
     decision_predict,
     decision_route,
+    list_decision_models,
     load_decision_model,
 )
 try:
@@ -6961,6 +6962,23 @@ def system1_score_endpoint():
     except Exception as e:
         traceback.print_exc()
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/decision/models', methods=['GET'])
+def decision_models_endpoint():
+    """List decision models (LiteLLM decision catalog + local Ollama)."""
+    try:
+        include_ollama = request.args.get('ollama', '1').lower() not in ('0', 'false', 'no')
+        ollama_api_url = request.args.get('ollama_api_url') or request.args.get('api_url')
+        models = list_decision_models(
+            include_ollama=include_ollama,
+            ollama_api_url=ollama_api_url,
+        )
+        providers = sorted({m['provider'] for m in models})
+        return jsonify({'models': models, 'count': len(models), 'providers': providers})
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'models': [], 'count': 0, 'error': str(e)}), 500
 
 
 @app.route('/api/decision/predict', methods=['POST'])
