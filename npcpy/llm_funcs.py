@@ -19,6 +19,7 @@ from npcpy.npc_sysenv import (
     MINIMAX_MODELS,
     TRUSTEDROUTER_DEFAULT_MODEL,
     LLMTR_DEFAULT_MODEL,
+    MORSE_DEFAULT_MODEL,
 )
 
 from npcpy.gen.response import get_litellm_response
@@ -259,6 +260,11 @@ def resolve_model_provider(
             m = LLMTR_DEFAULT_MODEL
         a_url = a_url or os.environ.get("LLMTR_API_URL") or "https://llmtr.com/v1"
         a_key = a_key or os.environ.get("LLMTR_API_KEY")
+    if p == "morse":
+        if m is None:
+            m = MORSE_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("MORSE_API_URL") or "https://inference.trymorse.ai/v1"
+        a_key = a_key or os.environ.get("MORSE_API_KEY")
     return m, p, a_url, a_key
 
 

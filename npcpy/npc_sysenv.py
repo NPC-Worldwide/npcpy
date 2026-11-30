@@ -20,6 +20,7 @@ MINIMAX_MODELS = ("MiniMax-M3.1-Flash", "MiniMax-M3")
 _MINIMAX_LEGACY_MODELS = frozenset({"MiniMax-M2.7"})
 TRUSTEDROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4-flash"
 LLMTR_DEFAULT_MODEL = "qwen/qwen3.8-flash"
+MORSE_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -33,6 +34,13 @@ _PROVIDER_FALLBACK_MODELS = {
         "qwen/qwen3.8-max",
         "mistral/devstral-medium-latest",
         "qwen/qwen3.8-27b-free",
+    },
+    "morse": {
+        "deepseek/deepseek-v4.1-flash",
+        "z-ai/glm-5.3-uncensored",
+        "z-ai/glm-5.3",
+        "moonshotai/kimi-k2.6",
+        "qwen/qwen3-coder",
     },
 }
 
@@ -94,6 +102,36 @@ def fetch_llmtr_models(
         or "https://llmtr.com/v1"
     ).rstrip("/")
     key = api_key if api_key is not None else os.environ.get("LLMTR_API_KEY")
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
+    response.raise_for_status()
+    payload = response.json()
+    models = []
+    seen = set()
+    for entry in payload.get("data", []):
+        if not isinstance(entry, dict):
+            continue
+        model_id = entry.get("id")
+        if not isinstance(model_id, str) or not model_id:
+            continue
+        if model_id not in seen:
+            seen.add(model_id)
+            models.append(model_id)
+    return models
+
+
+def fetch_morse_models(
+    api_url: str = None,
+    api_key: str = None,
+    timeout: float = 3.5,
+) -> List[str]:
+    """Fetch model IDs from Morse's /v1/models endpoint."""
+    base_url = (
+        api_url
+        or os.environ.get("MORSE_API_URL")
+        or "https://inference.trymorse.ai/v1"
+    ).rstrip("/")
+    key = api_key if api_key is not None else os.environ.get("MORSE_API_KEY")
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
     response.raise_for_status()
@@ -357,6 +395,21 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
                 llmtr_models = []
             for model_id in llmtr_models or sorted(_PROVIDER_FALLBACK_MODELS["llmtr"]):
                 available_models[model_id] = "llmtr"
+
+        morse_key = env_vars.get("MORSE_API_KEY") or os.environ.get("MORSE_API_KEY")
+        if morse_key:
+            morse_url = env_vars.get("MORSE_API_URL") or os.environ.get("MORSE_API_URL")
+            try:
+                morse_models = fetch_morse_models(
+                    api_url=morse_url,
+                    api_key=morse_key,
+                    timeout=timeout_seconds,
+                )
+            except Exception as e:
+                logging.info(f"Morse live model discovery failed, using defaults: {e}")
+                morse_models = []
+            for model_id in morse_models or sorted(_PROVIDER_FALLBACK_MODELS["morse"]):
+                available_models[model_id] = "morse"
     try:
         import ollama
         timeout_seconds = 5.0
