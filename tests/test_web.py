@@ -460,3 +460,52 @@ def test_search_web_searchapi_provider():
     searchapi.assert_called_once_with("python", num_results=3, api_key="k")
     assert "Citation: https://www.python.org/" in content_str
     assert link_str.strip() == "https://www.python.org/"
+
+
+def test_tapline_search(monkeypatch):
+    """Test Tapline search request and result mapping (mocked)"""
+    from unittest.mock import MagicMock, patch
+    from npcpy.data.web import search_tapline
+
+    monkeypatch.setenv("TAPLINE_API_KEY", "test-key")
+    response = MagicMock(status_code=200)
+    response.json.return_value = {
+        "results": [
+            {"title": "Python", "url": "https://www.python.org/", "description": "The official home of Python.", "type": "search_result"},
+            {"title": "Docs", "url": "https://docs.python.org/3/", "description": "Python documentation.", "type": "search_result"},
+        ]
+    }
+    with patch("npcpy.data.web.requests.get", return_value=response) as get:
+        results = search_tapline("python", num_results=1)
+
+    assert results == [
+        {"title": "Python", "link": "https://www.python.org/", "content": "The official home of Python."}
+    ]
+    args, kwargs = get.call_args
+    assert args[0] == "https://api.tapline.sh/v1/brave-search/search"
+    assert kwargs["params"] == {"query": "python"}
+    assert kwargs["headers"]["X-API-Key"] == "test-key"
+
+
+def test_tapline_search_without_key(monkeypatch):
+    """Tapline returns no results and makes no request without a key"""
+    from unittest.mock import patch
+    from npcpy.data.web import search_tapline
+
+    monkeypatch.delenv("TAPLINE_API_KEY", raising=False)
+    with patch("npcpy.data.web.requests.get") as get:
+        assert search_tapline("python") == []
+    get.assert_not_called()
+
+
+def test_search_web_tapline_provider():
+    """search_web routes provider='tapline' and formats citations (mocked)"""
+    from unittest.mock import patch
+
+    hits = [{"title": "Python", "link": "https://www.python.org/", "content": "The official home of Python."}]
+    with patch("npcpy.data.web.search_tapline", return_value=hits) as tapline:
+        content_str, link_str = search_web("python", num_results=3, provider="tapline", api_key="k")
+
+    tapline.assert_called_once_with("python", num_results=3, api_key="k")
+    assert "Citation: https://www.python.org/" in content_str
+    assert link_str.strip() == "https://www.python.org/"

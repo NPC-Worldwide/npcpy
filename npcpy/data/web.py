@@ -288,6 +288,36 @@ def search_sofya(query: str, num_results: int = 5, api_key: str = None):
         print(f"Sofya search failed: {e}")
     return []
 
+def search_tapline(query: str, num_results: int = 5, api_key: str = None):
+    """Search the web through Tapline's Brave Search endpoint (https://tapline.sh)."""
+    if api_key is None:
+        api_key = os.environ.get('TAPLINE_API_KEY')
+    if not api_key:
+        print("Tapline API key not set")
+        return []
+
+    try:
+        response = requests.get(
+            'https://api.tapline.sh/v1/brave-search/search',
+            params={'query': query},
+            headers={'X-API-Key': api_key, 'Accept': 'application/json', 'User-Agent': 'npcpy'},
+            timeout=30
+        )
+        if response.status_code == 200:
+            data = response.json()
+            results = []
+            for r in data.get('results', [])[:num_results]:
+                results.append({
+                    'title': r.get('title', ''),
+                    'link': r.get('url', ''),
+                    'content': r.get('description', '')
+                })
+            return results
+        print(f"Tapline search failed ({response.status_code}): {response.text[:200]}")
+    except Exception as e:
+        print(f"Tapline search failed: {e}")
+    return []
+
 def search_perplexity(
     query: str,
     api_key: str = None,
@@ -413,6 +443,9 @@ def search_web(
 
     elif provider == 'sofya':
         results = search_sofya(query, num_results=num_results, api_key=api_key)
+
+    elif provider == 'tapline':
+        results = search_tapline(query, num_results=num_results, api_key=api_key)
 
     elif provider == 'google':
         if _google_search is None:
