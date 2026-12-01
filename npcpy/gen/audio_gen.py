@@ -1117,6 +1117,22 @@ def _music_one(provider: str, prompt: str, model: Optional[str], duration: int, 
                 "format": "mp3", "provider": "elevenlabs", "model": "sound-generation"}
     raise ValueError(f"Unknown music provider: {provider!r}")
 
+_ELEVENLABS_MUSIC = ("elevenlabs", "11labs", "stability")
+
+
+def _music_api_key_for(provider: str, requested: str, api_key: Optional[str]) -> Optional[str]:
+    """Return api_key only for the provider the caller named.
+
+    music_replicate and music_elevenlabs_sfx prefer an explicit key over
+    REPLICATE_API_TOKEN / ELEVENLABS_API_KEY, so a fallback must not receive it.
+    """
+    if provider == requested:
+        return api_key
+    if provider in _ELEVENLABS_MUSIC and requested in _ELEVENLABS_MUSIC:
+        return api_key
+    return None
+
+
 def generate_music(
     prompt: str,
     provider: str = "replicate",
@@ -1128,6 +1144,8 @@ def generate_music(
 
     Tries the requested provider first; on failure, walks the other providers
     that have credentials available so the user always gets audio back.
+    ``api_key`` is sent only to the requested provider. Fallbacks use
+    REPLICATE_API_TOKEN / REPLICATE_API_KEY or ELEVENLABS_API_KEY.
     """
     requested = (provider or "local").lower()
     order = [requested]
@@ -1137,14 +1155,15 @@ def generate_music(
 
     errors: list[str] = []
     for prov in order:
-        if prov == "replicate" and not (api_key or os.environ.get("REPLICATE_API_TOKEN") or os.environ.get("REPLICATE_API_KEY")):
+        key_for = _music_api_key_for(prov, requested, api_key)
+        if prov == "replicate" and not (key_for or os.environ.get("REPLICATE_API_TOKEN") or os.environ.get("REPLICATE_API_KEY")):
             errors.append(f"{prov}: no REPLICATE_API_TOKEN")
             continue
-        if prov in ("elevenlabs", "11labs", "stability") and not (api_key or os.environ.get("ELEVENLABS_API_KEY")):
+        if prov in _ELEVENLABS_MUSIC and not (key_for or os.environ.get("ELEVENLABS_API_KEY")):
             errors.append(f"{prov}: no ELEVENLABS_API_KEY")
             continue
         try:
-            return _music_one(prov, prompt, model if prov == requested else None, duration, api_key)
+            return _music_one(prov, prompt, model if prov == requested else None, duration, key_for)
         except Exception as e:
             errors.append(f"{prov}: {e}")
             continue
