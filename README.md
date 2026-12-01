@@ -1227,6 +1227,16 @@ Use the Anthropic-compatible Base URL exactly as shown. The client appends `/v1/
 For Flash, use adaptive thinking (`thinking={"type": "adaptive"}`) and an optional `reasoning_effort` of `low`, `medium`, `high`, `xhigh`, or `max`; Anthropic-compatible requests send this as `output_config.effort`. Flash does not support disabled thinking. M3 retains its existing thinking modes. OpenRouter lists `minimax/minimax-m3.1-flash:free` first and `minimax/minimax-m3` second, using their full gateway IDs.
 
 </details>
+<details><summary>Morse</summary>
+
+Set `MORSE_API_KEY` and use `provider="morse"` with a `vendor/model` ID from Morse's public model list (`GET https://inference.trymorse.ai/v1/models`, no key needed), for example `deepseek/deepseek-v4.1-flash` (default), `z-ai/glm-5.3-uncensored`, `moonshotai/kimi-k2.6` or `qwen/qwen3-coder`. Requests go to the OpenAI-compatible Base URL `https://inference.trymorse.ai/v1`; set `MORSE_API_URL` to override it. Morse serves open-weight models (DeepSeek, GLM, Qwen, Kimi, Gemma) with zero data retention on every model, including uncensored variants. Keys are created in the [Morse console](https://console.trymorse.ai); see the [API docs](https://trymorse.ai/inference/docs).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="deepseek/deepseek-v4.1-flash", provider="morse")
+print(response["response"])
+```
+
+</details>
 <details><summary>Obscurify.ai</summary>
 
 Set `OBSCURIFY_API_KEY` and use `provider="obscurify"` with a model ID from the public model list (`GET https://obscurify.ai/v1/models`, no key needed), for example `deepseek/deepseek-v4-flash`, `moonshotai/kimi-k2-0905` or `z-ai/glm-5.3`. Requests go to the OpenAI-compatible base URL `https://obscurify.ai/v1`; set `OBSCURIFY_API_URL` to override it. Accounts are a random account number with no email; the key is under "Show API Key" on the [account page](https://obscurify.ai/account). See the [API docs](https://obscurify.ai/api-docs) or [obscurify.ai](https://obscurify.ai/?utm_source=npcpy).

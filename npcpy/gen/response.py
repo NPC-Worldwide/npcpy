@@ -2732,6 +2732,13 @@ def get_litellm_response(
         if not api_key:
             raise ValueError("LLMTR requires LLMTR_API_KEY or an explicit api_key.")
         provider = "openai"
+    elif provider == 'morse':
+        model = model or "deepseek/deepseek-v4.1-flash"
+        api_url = api_url or os.environ.get("MORSE_API_URL") or "https://inference.trymorse.ai/v1"
+        api_key = api_key or os.environ.get("MORSE_API_KEY")
+        if not api_key:
+            raise ValueError("Morse requires MORSE_API_KEY or an explicit api_key.")
+        provider = "openai"
 
     if attachments:
         for attachment in attachments:
