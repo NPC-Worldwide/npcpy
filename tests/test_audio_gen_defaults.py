@@ -4,6 +4,9 @@ import json
 import sys
 import types
 
+import pytest
+import requests
+
 from npcpy.gen import audio_gen
 
 # gemini-2.0-flash-exp is no longer served by the Gemini API.
@@ -93,3 +96,103 @@ def test_kokoro_infers_lang_code_from_voice(monkeypatch):
     monkeypatch.setattr(audio_gen, "tts_kokoro", fake_tts)
 
     assert audio_gen.text_to_speech("Hello", engine="kokoro", voice="bf_emma") == b"wav"
+
+
+class _QuietResponse:
+    content = b"sfx-bytes"
+
+    def raise_for_status(self):
+        return None
+
+
+def test_generate_music_fallback_sends_elevenlabs_its_own_key(monkeypatch):
+    """A Replicate token must not authenticate the ElevenLabs fallback."""
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "eleven-env-key")
+    monkeypatch.delenv("REPLICATE_API_TOKEN", raising=False)
+    monkeypatch.delenv("REPLICATE_API_KEY", raising=False)
+
+    def fail_replicate(prompt, duration=10, model="meta/musicgen", version=None, api_key=None):
+        assert api_key == "r8_replicate_secret"
+        raise RuntimeError("replicate down")
+
+    def fail_local(prompt, duration=10, model="facebook/musicgen-small"):
+        raise RuntimeError("no local model")
+
+    captured = {}
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        captured["url"] = url
+        captured["key"] = (headers or {}).get("xi-api-key")
+        return _QuietResponse()
+
+    monkeypatch.setattr(audio_gen, "music_replicate", fail_replicate)
+    monkeypatch.setattr(audio_gen, "music_musicgen_local", fail_local)
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    result = audio_gen.generate_music(
+        "soft rain", provider="replicate", api_key="r8_replicate_secret"
+    )
+
+    assert captured["url"] == "https://api.elevenlabs.io/v1/sound-generation"
+    assert captured["key"] == "eleven-env-key"
+    assert result["provider"] == "elevenlabs"
+    assert result["audio"] == b"sfx-bytes"
+
+
+def test_generate_music_fallback_skips_elevenlabs_without_its_key(monkeypatch):
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    monkeypatch.delenv("REPLICATE_API_TOKEN", raising=False)
+    monkeypatch.delenv("REPLICATE_API_KEY", raising=False)
+    calls = []
+
+    def fail_replicate(prompt, duration=10, model="meta/musicgen", version=None, api_key=None):
+        calls.append("replicate")
+        raise RuntimeError("replicate down")
+
+    def fail_local(prompt, duration=10, model="facebook/musicgen-small"):
+        calls.append("local")
+        raise RuntimeError("no local model")
+
+    def fail_eleven(prompt, duration=10.0, api_key=None):
+        calls.append("elevenlabs")
+        raise RuntimeError("elevenlabs called")
+
+    monkeypatch.setattr(audio_gen, "music_replicate", fail_replicate)
+    monkeypatch.setattr(audio_gen, "music_musicgen_local", fail_local)
+    monkeypatch.setattr(audio_gen, "music_elevenlabs_sfx", fail_eleven)
+
+    with pytest.raises(RuntimeError, match="no ELEVENLABS_API_KEY"):
+        audio_gen.generate_music("soft rain", provider="replicate", api_key="r8_replicate_secret")
+
+    assert "elevenlabs" not in calls
+
+
+def test_generate_music_fallback_does_not_send_elevenlabs_key_to_replicate(monkeypatch):
+    monkeypatch.setenv("REPLICATE_API_TOKEN", "r8_env_token")
+    monkeypatch.delenv("REPLICATE_API_KEY", raising=False)
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    seen = {}
+
+    def fail_eleven(prompt, duration=10.0, api_key=None):
+        seen["eleven_key"] = api_key
+        raise RuntimeError("eleven down")
+
+    def fail_local(prompt, duration=10, model="facebook/musicgen-small"):
+        raise RuntimeError("no local model")
+
+    def capture_replicate(prompt, duration=10, model="meta/musicgen", version=None, api_key=None):
+        seen["replicate_key"] = api_key
+        return b"wav-bytes"
+
+    monkeypatch.setattr(audio_gen, "music_elevenlabs_sfx", fail_eleven)
+    monkeypatch.setattr(audio_gen, "music_musicgen_local", fail_local)
+    monkeypatch.setattr(audio_gen, "music_replicate", capture_replicate)
+
+    result = audio_gen.generate_music(
+        "soft rain", provider="elevenlabs", api_key="eleven-explicit"
+    )
+
+    assert seen["eleven_key"] == "eleven-explicit"
+    assert seen["replicate_key"] != "eleven-explicit"
+    assert result["provider"] == "replicate"
+    assert result["audio"] == b"wav-bytes"
