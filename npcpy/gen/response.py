@@ -1310,6 +1310,9 @@ def get_llamacpp_response(
                         assistant_msg["tool_calls"] = tool_calls
                     result["messages"].append(assistant_msg)
 
+                parse_as = "json" if isinstance(format, type) and issubclass(format, BaseModel) else format
+                _parse_response_format(result, content, parse_as)
+
             if response.get("usage"):
                 result["usage"] = {
                     "input_tokens": response["usage"].get("prompt_tokens", 0),

@@ -69,6 +69,18 @@ def test_format_reaches_llamacpp(response_module, completion, stream, output_for
     assert completion.call_args.kwargs.get("response_format") == expected
 
 
+@pytest.mark.parametrize("output_format", ["json", Answer])
+def test_json_reply_is_parsed(response_module, completion, output_format):
+    completion.return_value = {"choices": [{"message": {
+        "role": "assistant", "content": '```json\n{"answer": "42"}\n```',
+    }}]}
+    result = response_module.get_llamacpp_response(
+        prompt="Answer", model="test.gguf", format=output_format,
+    )
+    assert "error" not in result
+    assert result["response"] == {"answer": "42"}
+
+
 def test_default_request_omits_optional_params(response_module, completion):
     response_module.get_llamacpp_response(prompt="Hello", model="test.gguf")
     assert completion.call_args.kwargs == {
