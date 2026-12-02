@@ -65,10 +65,18 @@ def test_sampling_params_reach_generate(response_module):
     assert call["do_sample"] is True
     assert call["temperature"] == 0.2
     assert call["top_p"] == 0.9
+    assert "top_k" not in call
+
+
+def test_top_k_reaches_generate(response_module):
+    call = _run(response_module, temperature=0.2, top_k=5)
+    assert call["do_sample"] is True
+    assert call["top_k"] == 5
 
 
 def test_zero_temperature_is_greedy(response_module):
-    call = _run(response_module, temperature=0, top_p=0.9)
+    call = _run(response_module, temperature=0, top_p=0.9, top_k=5)
     assert call["do_sample"] is False
     assert "temperature" not in call
     assert "top_p" not in call
+    assert "top_k" not in call
