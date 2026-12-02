@@ -104,7 +104,7 @@ def test_openai_image_gen_edit_sends_every_reference(sent_edits, tmp_path):
     assert sent_edits == [[first.read_bytes(), second.read_bytes()]]
 
 
-@pytest.mark.parametrize("attachments", [None, [b"ref"]])
+@pytest.mark.parametrize("attachments", [None, [], [b"ref"]])
 def test_gemini_flash_image_honors_n_images(monkeypatch, attachments):
     genai = pytest.importorskip("google.genai")
     buf = io.BytesIO()
@@ -125,3 +125,97 @@ def test_gemini_flash_image_honors_n_images(monkeypatch, attachments):
 
     assert len(images) == 3
     assert client.models.generate_content.call_count == 3
+
+
+def _png_bytes():
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _install_fake_gemini(monkeypatch, models):
+    """Stub google.genai so the Imagen routing test does not need the SDK."""
+    genai_mod = types.ModuleType("google.genai")
+    types_mod = types.ModuleType("google.genai.types")
+    google_mod = types.ModuleType("google")
+
+    class _Config:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    types_mod.GenerateContentConfig = _Config
+    types_mod.GenerateImagesConfig = _Config
+    types_mod.Part = types.SimpleNamespace(from_bytes=lambda **kwargs: kwargs)
+    genai_mod.types = types_mod
+    genai_mod.Client = lambda **kwargs: types.SimpleNamespace(models=models)
+    google_mod.genai = genai_mod
+    monkeypatch.setitem(sys.modules, "google", google_mod)
+    monkeypatch.setitem(sys.modules, "google.genai", genai_mod)
+    monkeypatch.setitem(sys.modules, "google.genai.types", types_mod)
+
+
+@pytest.mark.parametrize("attachments", [None, []])
+def test_generate_image_litellm_without_images_generates(monkeypatch, attachments):
+    calls = []
+    b64 = base64.b64encode(_png_bytes()).decode()
+
+    def fake_image_generation(**kwargs):
+        calls.append(kwargs)
+        item = types.SimpleNamespace(b64_json=b64, url=None)
+        return types.SimpleNamespace(data=[item])
+
+    monkeypatch.setattr(image_gen, "image_generation", fake_image_generation)
+    images = image_gen.generate_image(
+        "a cat",
+        model="flux",
+        provider="together",
+        attachments=attachments,
+    )
+
+    assert len(images) == 1
+    assert calls == [{
+        "prompt": "a cat",
+        "model": "together/flux",
+        "n": 1,
+        "size": "1024x1024",
+        "api_key": None,
+        "api_base": None,
+    }]
+
+
+def test_generate_image_litellm_still_rejects_editing():
+    with pytest.raises(ValueError, match="Image editing not supported"):
+        image_gen.generate_image(
+            "a cat",
+            model="flux",
+            provider="together",
+            attachments=["ref.png"],
+        )
+
+
+@pytest.mark.parametrize("attachments", [None, []])
+def test_gemini_imagen_without_images_uses_generate_images(monkeypatch, attachments):
+    png = _png_bytes()
+    calls = {"content": 0, "images": 0}
+
+    class Models:
+        def generate_content(self, **kwargs):
+            calls["content"] += 1
+            return types.SimpleNamespace(candidates=[])
+
+        def generate_images(self, **kwargs):
+            calls["images"] += 1
+            generated = types.SimpleNamespace(image=types.SimpleNamespace(image_bytes=png))
+            return types.SimpleNamespace(generated_images=[generated])
+
+    _install_fake_gemini(monkeypatch, Models())
+    images = image_gen.generate_image(
+        "a cat",
+        model="imagen-3.0-generate-002",
+        provider="gemini",
+        attachments=attachments,
+        api_key="test-key",
+    )
+
+    assert calls == {"content": 0, "images": 1}
+    assert len(images) == 1

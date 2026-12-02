@@ -238,7 +238,9 @@ def gemini_image_gen(
     client = genai.Client(api_key=api_key)
     collected_images = []
 
-    if attachments is not None:
+    # An empty list is "no reference images", same as None. Only a non-empty
+    # list is an edit. Imagen models cannot take the generate_content path.
+    if attachments:
         processed_contents = [prompt]
         
         for attachment in attachments:
@@ -536,7 +538,9 @@ def generate_image(
         valid_sizes = ["256x256", "512x512", "1024x1024", "1024x1792", "1792x1024"]
         size = f"{width}x{height}"
         
-        if attachments is not None:
+        # [] is not an edit. LiteLLM image generation has no attachment argument,
+        # and treating an empty list as an edit rejects a plain generation call.
+        if attachments:
             raise ValueError("Image editing not supported with litellm provider")
         
         litellm_model_string = f"{provider}/{model}" if provider and model else model
