@@ -450,7 +450,10 @@ def search_web(
             print("DuckDuckGo search failed: ", e)
             results = []
     elif provider == 'exa':
-        return search_exa(query, api_key=api_key, top_k=num_results)
+        results = [
+            {"title": r.title, "link": r.url, "content": r.text or ""}
+            for r in search_exa(query, api_key=api_key, top_k=num_results)
+        ]
 
     elif provider == 'brave':
         results = search_brave(query, num_results=num_results, api_key=api_key)
