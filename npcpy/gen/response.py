@@ -788,6 +788,9 @@ def get_ollama_response(
             "messages": clean_messages,
             "stream": stream,
         }
+        for key in ("think", "format"):
+            if key in api_params:
+                final_api_params[key] = api_params[key]
 
         if stream:
             final_stream = client.chat(**final_api_params, options=options)
@@ -807,6 +810,8 @@ def get_ollama_response(
             if final_content:
                 processed_result["response"] = final_content
                 processed_result["messages"].append({"role": "assistant", "content": final_content})
+                parse_as = "json" if isinstance(format, type) and issubclass(format, BaseModel) else format
+                _parse_response_format(processed_result, final_content, parse_as)
             elif tool_results_summary:
                 processed_result["response"] = "\n\n".join(tool_results_summary)
             else:
@@ -1309,6 +1314,9 @@ def get_llamacpp_response(
                     if tool_calls:
                         assistant_msg["tool_calls"] = tool_calls
                     result["messages"].append(assistant_msg)
+
+                parse_as = "json" if isinstance(format, type) and issubclass(format, BaseModel) else format
+                _parse_response_format(result, content, parse_as)
 
             if response.get("usage"):
                 result["usage"] = {
@@ -3187,6 +3195,7 @@ def get_litellm_response(
                 final_content = final_resp.choices[0].message.content
                 processed_result["response"] = final_content
                 processed_result["messages"].append({"role": "assistant", "content": final_content})
+                _parse_response_format(processed_result, final_content, format)
             else:
                 if tool_results_summary:
                     fallback_content = "\n\n".join(tool_results_summary)

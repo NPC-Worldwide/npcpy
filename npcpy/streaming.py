@@ -144,7 +144,7 @@ def parse_stream_chunk(response_chunk, model: str = "", provider: str = "") -> T
     Handles:
       - OpenAI / litellm SDK objects (choices[].delta.content / .tool_calls)
       - Ollama / HuggingFace dicts     (message.content / .tool_calls)
-      - llamacpp dicts                  (choices[].delta.content)
+      - llamacpp dicts                  (choices[].delta.content / .tool_calls)
       - Plain dicts with 'content' key
     """
     content = ""
@@ -187,6 +187,7 @@ def parse_stream_chunk(response_chunk, model: str = "", provider: str = "") -> T
             delta = response_chunk['choices'][0].get('delta', {})
             content = delta.get('content', '') or ''
             reasoning = delta.get('reasoning_content', '') or ''
+            tool_call_deltas = delta.get('tool_calls') or []
         return content, reasoning, tool_call_deltas
 
     if hasattr(response_chunk, 'choices') and response_chunk.choices:

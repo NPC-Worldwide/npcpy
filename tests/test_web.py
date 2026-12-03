@@ -61,6 +61,29 @@ def test_perplexity_search():
         print(f"Perplexity search failed (expected without API key): {e}")
 
 
+def test_perplexity_search_uses_model_argument():
+    """search_perplexity and search_web forward the requested model (mocked)"""
+    from unittest.mock import MagicMock, patch
+
+    response = MagicMock(status_code=200)
+    response.json.return_value = {
+        "choices": [{"message": {"content": "answer"}}],
+        "citations": ["https://example.com"],
+    }
+    with patch("npcpy.data.web.requests.post", return_value=response) as post:
+        result = search_perplexity("python", api_key="test-key", model="sonar-pro")
+        search_web(
+            "python",
+            provider="perplexity",
+            api_key="test-key",
+            perplexity_kwargs={"model": "sonar-reasoning-pro"},
+        )
+
+    assert result == ["answer", ["https://example.com"]]
+    assert post.call_args_list[0].kwargs["json"]["model"] == "sonar-pro"
+    assert post.call_args_list[1].kwargs["json"]["model"] == "sonar-reasoning-pro"
+
+
 def test_search_web_default_provider():
     """Test web search with default provider"""
     try:
@@ -585,3 +608,39 @@ def test_search_web_specstream_provider():
     specstream.assert_called_once_with("python", num_results=3, api_key="k")
     assert "Citation: https://www.python.org/" in content_str
     assert link_str.strip() == "https://www.python.org/"
+def test_search_web_default_provider_formats_citations():
+    """Default provider (startpage) returns [content_str, link_str] like the others (mocked)"""
+    from unittest.mock import patch
+
+    hits = [{"title": "Python", "link": "https://www.python.org/", "content": "The official home of Python."}]
+    with patch("npcpy.data.web.search_startpage", return_value=hits) as startpage:
+        content_str, link_str = search_web("python", num_results=3)
+
+    startpage.assert_called_once_with("python", num_results=3)
+    assert "Citation: https://www.python.org/" in content_str
+    assert link_str.strip() == "https://www.python.org/"
+
+
+def test_search_web_searxng_fallback_formats_citations():
+    """Startpage -> searxng fallback also returns [content_str, link_str] (mocked)"""
+    from unittest.mock import patch
+
+    hits = [{"title": "Python", "link": "https://www.python.org/", "content": "The official home of Python."}]
+    with patch("npcpy.data.web.search_startpage", return_value=[]), \
+         patch("npcpy.data.web.search_searxng", return_value=hits):
+        content_str, link_str = search_web("python", num_results=3)
+
+    assert "Citation: https://www.python.org/" in content_str
+    assert link_str.strip() == "https://www.python.org/"
+
+
+def test_execute_search_command_default_provider():
+    """execute_search_command works with the default provider (mocked)"""
+    from unittest.mock import patch
+    from npcpy.memory.search import execute_search_command
+
+    hits = [{"title": "Python", "link": "https://www.python.org/", "content": "The official home of Python."}]
+    with patch("npcpy.data.web.search_startpage", return_value=hits):
+        out = execute_search_command("python", messages=None)
+
+    assert "Citation Links: https://www.python.org/" in out["output"]
