@@ -334,7 +334,7 @@ def search_perplexity(
     
     url = "https://api.perplexity.ai/chat/completions"
     payload = {
-        "model": "sonar",
+        "model": model,
         "messages": [
             {"role": "system", "content": "Be precise and concise."},
             {"role": "user", "content": query},

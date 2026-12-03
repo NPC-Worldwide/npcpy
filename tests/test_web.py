@@ -61,6 +61,29 @@ def test_perplexity_search():
         print(f"Perplexity search failed (expected without API key): {e}")
 
 
+def test_perplexity_search_uses_model_argument():
+    """search_perplexity and search_web forward the requested model (mocked)"""
+    from unittest.mock import MagicMock, patch
+
+    response = MagicMock(status_code=200)
+    response.json.return_value = {
+        "choices": [{"message": {"content": "answer"}}],
+        "citations": ["https://example.com"],
+    }
+    with patch("npcpy.data.web.requests.post", return_value=response) as post:
+        result = search_perplexity("python", api_key="test-key", model="sonar-pro")
+        search_web(
+            "python",
+            provider="perplexity",
+            api_key="test-key",
+            perplexity_kwargs={"model": "sonar-reasoning-pro"},
+        )
+
+    assert result == ["answer", ["https://example.com"]]
+    assert post.call_args_list[0].kwargs["json"]["model"] == "sonar-pro"
+    assert post.call_args_list[1].kwargs["json"]["model"] == "sonar-reasoning-pro"
+
+
 def test_search_web_default_provider():
     """Test web search with default provider"""
     try:
