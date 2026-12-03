@@ -397,17 +397,15 @@ def search_web(
 
     if provider == "startpage":
         results = search_startpage(query, num_results=num_results)
-        if results:
-            return results
-        print("Startpage failed, falling back to searxng")
-        provider = 'searxng'
+        if not results:
+            print("Startpage failed, falling back to searxng")
+            provider = 'searxng'
 
     if provider == "searxng":
         results = search_searxng(query, num_results=num_results)
-        if results:
-            return results
-        print("SearXNG failed, falling back to duckduckgo")
-        provider = 'duckduckgo'
+        if not results:
+            print("SearXNG failed, falling back to duckduckgo")
+            provider = 'duckduckgo'
 
     if provider == "duckduckgo":
         try:
@@ -422,9 +420,6 @@ def search_web(
             results = []
     elif provider == 'exa':
         return search_exa(query, api_key=api_key, top_k=num_results)
-
-    elif provider == 'startpage':
-        results = search_startpage(query, num_results=num_results)
 
     elif provider == 'brave':
         results = search_brave(query, num_results=num_results, api_key=api_key)
