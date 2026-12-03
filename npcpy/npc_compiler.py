@@ -4161,6 +4161,7 @@ class Agent(NPC):
 
             collected_content = ""
             collected_tool_calls = []
+            collected_reasoning = ""
 
             if hasattr(stream_iter, "__iter__") and not isinstance(stream_iter, (str, dict)):
                 for chunk in stream_iter:
@@ -4179,6 +4180,7 @@ class Agent(NPC):
                             }],
                         }
                     if reasoning:
+                        collected_reasoning += reasoning
                         yield {
                             "id": getattr(chunk, "id", None),
                             "object": getattr(chunk, "object", "chat.completion.chunk"),
@@ -4272,11 +4274,16 @@ class Agent(NPC):
                         "arguments": args_for_message,
                     },
                 })
-            messages.append({
+            assistant_msg = {
                 "role": "assistant",
                 "content": collected_content,
                 "tool_calls": serialized_tool_calls,
-            })
+            }
+            # Thinking-mode providers (DeepSeek) reject the next request if the
+            # tool-call turn is sent back without its reasoning.
+            if collected_reasoning:
+                assistant_msg["reasoning_content"] = collected_reasoning
+            messages.append(assistant_msg)
 
             yield {
                 "type": "tool_execution_start",
