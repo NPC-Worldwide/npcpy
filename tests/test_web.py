@@ -509,3 +509,79 @@ def test_search_web_tapline_provider():
     tapline.assert_called_once_with("python", num_results=3, api_key="k")
     assert "Citation: https://www.python.org/" in content_str
     assert link_str.strip() == "https://www.python.org/"
+
+
+def test_specstream_search(monkeypatch):
+    """Test SpecStream search request and result mapping (mocked)"""
+    from unittest.mock import MagicMock, patch
+    from npcpy.data.web import search_specstream
+
+    monkeypatch.setenv("SPECSTREAM_API_KEY", "test-key")
+    response = MagicMock(status_code=200)
+    response.json.return_value = {"data": {
+        "sources": [
+            {"title": "Python", "url": "https://www.python.org/", "snippet": "The official home of Python.", "highlights": ["Python is a programming language.", "It runs everywhere."]},
+            {"title": "Docs", "url": "https://docs.python.org/3/", "snippet": "Python documentation."},
+            {"title": "Wiki", "url": "https://en.wikipedia.org/wiki/Python", "snippet": "Python on Wikipedia."},
+        ],
+        "passages": [{"url": "https://www.python.org/", "title": "Python", "text": "Python is a programming language."}],
+        "answer": None,
+    }}
+    with patch("npcpy.data.web.requests.get", return_value=response) as get:
+        results = search_specstream("python", num_results=2)
+
+    assert results == [
+        {"title": "Python", "link": "https://www.python.org/", "content": "Python is a programming language.\nIt runs everywhere."},
+        {"title": "Docs", "link": "https://docs.python.org/3/", "content": "Python documentation."},
+    ]
+    args, kwargs = get.call_args
+    assert args[0] == "https://api.specstream.ai/v1/web-search"
+    assert kwargs["params"] == {"q": "python", "num": 2, "speed": "fast", "passages": "true"}
+    assert kwargs["headers"]["Authorization"] == "Bearer test-key"
+
+
+def test_specstream_search_without_key(monkeypatch):
+    """SpecStream returns no results and makes no request without a key"""
+    from unittest.mock import patch
+    from npcpy.data.web import search_specstream
+
+    monkeypatch.delenv("SPECSTREAM_API_KEY", raising=False)
+    with patch("npcpy.data.web.requests.get") as get:
+        assert search_specstream("python") == []
+    get.assert_not_called()
+
+
+def test_specstream_search_without_data(monkeypatch):
+    """A reply without a data envelope returns no results"""
+    from unittest.mock import MagicMock, patch
+    from npcpy.data.web import search_specstream
+
+    monkeypatch.setenv("SPECSTREAM_API_KEY", "test-key")
+    response = MagicMock(status_code=200)
+    response.json.return_value = {}
+    with patch("npcpy.data.web.requests.get", return_value=response):
+        assert search_specstream("python") == []
+
+
+def test_specstream_search_error_status(monkeypatch):
+    """A non-200 answer (for example 402 out of credit) returns no results"""
+    from unittest.mock import MagicMock, patch
+    from npcpy.data.web import search_specstream
+
+    monkeypatch.setenv("SPECSTREAM_API_KEY", "test-key")
+    response = MagicMock(status_code=402, text="out of credit")
+    with patch("npcpy.data.web.requests.get", return_value=response):
+        assert search_specstream("python") == []
+
+
+def test_search_web_specstream_provider():
+    """search_web routes provider='specstream' and formats citations (mocked)"""
+    from unittest.mock import patch
+
+    hits = [{"title": "Python", "link": "https://www.python.org/", "content": "Python is a programming language."}]
+    with patch("npcpy.data.web.search_specstream", return_value=hits) as specstream:
+        content_str, link_str = search_web("python", num_results=3, provider="specstream", api_key="k")
+
+    specstream.assert_called_once_with("python", num_results=3, api_key="k")
+    assert "Citation: https://www.python.org/" in content_str
+    assert link_str.strip() == "https://www.python.org/"
