@@ -132,6 +132,27 @@ class TestLoadFileContents:
         finally:
             shutil.rmtree(temp_dir)
 
+    def test_load_file_contents_excel_includes_all_sheets(self, tmp_path):
+        pytest.importorskip("openpyxl")
+        from npcpy.data.load import load_file_contents
+
+        workbook = tmp_path / "report.xlsx"
+        with pd.ExcelWriter(workbook, engine="openpyxl") as writer:
+            pd.DataFrame({"city": ["Halifax"]}).to_excel(
+                writer, sheet_name="East", index=False
+            )
+            pd.DataFrame({"city": ["Vancouver"]}).to_excel(
+                writer, sheet_name="West", index=False
+            )
+
+        content = "".join(load_file_contents(workbook))
+
+        assert "Halifax" in content
+        assert "Vancouver" in content
+        assert content.index("Sheet: East") < content.index("Halifax")
+        assert content.index("Halifax") < content.index("Sheet: West")
+        assert content.index("Sheet: West") < content.index("Vancouver")
+
     def test_load_file_contents_json(self):
         """Test load_file_contents with JSON file"""
         from npcpy.data.load import load_file_contents

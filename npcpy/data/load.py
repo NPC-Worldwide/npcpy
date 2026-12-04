@@ -267,8 +267,10 @@ def load_file_contents(file_path, chunk_size=None):
             df = load_csv(file_path)
             full_content = df.to_string()
         elif file_ext in ['XLS', 'XLSX']:
-            df = load_excel(file_path)
-            full_content = df.to_string()
+            sheets = pd.read_excel(file_path, sheet_name=None)
+            full_content = "\n\n".join(
+                f"Sheet: {name}\n{df.to_string()}" for name, df in sheets.items()
+            )
         elif file_ext == 'JSON':
             data = load_json(file_path)
             full_content = json.dumps(data, indent=2)
