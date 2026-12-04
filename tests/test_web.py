@@ -634,6 +634,21 @@ def test_search_web_searxng_fallback_formats_citations():
     assert link_str.strip() == "https://www.python.org/"
 
 
+def test_search_web_exa_provider_formats_citations():
+    """provider='exa' returns [content_str, link_str] like the others (mocked)"""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    hits = [SimpleNamespace(title="Python", url="https://www.python.org/", text="The official home of Python.")]
+    with patch("npcpy.data.web.search_exa", return_value=hits) as exa:
+        content_str, link_str = search_web("python", num_results=3, provider="exa", api_key="k")
+
+    exa.assert_called_once_with("python", api_key="k", top_k=3)
+    assert "The official home of Python." in content_str
+    assert "Citation: https://www.python.org/" in content_str
+    assert link_str.strip() == "https://www.python.org/"
+
+
 def test_execute_search_command_default_provider():
     """execute_search_command works with the default provider (mocked)"""
     from unittest.mock import patch
