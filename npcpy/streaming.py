@@ -577,6 +577,7 @@ def create_tool_agent_stream(config: StreamConfig,
 
         collected_content = ""
         collected_tool_calls = []
+        collected_reasoning = ""
 
         if hasattr(stream_iter, '__iter__') and not isinstance(stream_iter, (str, dict)):
             for chunk in stream_iter:
@@ -590,6 +591,7 @@ def create_tool_agent_stream(config: StreamConfig,
                     collected_content += content
                     yield StreamEvent('content_delta', {'content': content, 'model': model})
                 if reasoning:
+                    collected_reasoning += reasoning
                     yield StreamEvent('reasoning_delta', {'reasoning': reasoning, 'model': model})
 
                 if tc_deltas:
@@ -642,11 +644,16 @@ def create_tool_agent_stream(config: StreamConfig,
                 }
             })
 
-        messages.append({
+        assistant_msg = {
             'role': 'assistant',
             'content': collected_content,
             'tool_calls': serialized_tool_calls,
-        })
+        }
+        # Thinking-mode providers (DeepSeek) reject the next request if the
+        # tool-call turn is sent back without its reasoning.
+        if collected_reasoning:
+            assistant_msg['reasoning_content'] = collected_reasoning
+        messages.append(assistant_msg)
 
         yield StreamEvent('tool_execution_start', {
             'tool_calls': [
