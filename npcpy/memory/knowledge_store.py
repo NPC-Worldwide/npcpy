@@ -210,18 +210,13 @@ class KnowledgeStore:
                 reader = PdfReader(file_path)
                 return "\n".join((p.extract_text() or "") for p in reader.pages)
             if ext == ".docx":
-                from docx import Document
-                doc = Document(file_path)
-                return "\n".join(p.text for p in doc.paragraphs)
+                from npcpy.data.load import load_docx
+
+                return load_docx(file_path)
             if ext == ".pptx":
-                from pptx import Presentation
-                prs = Presentation(file_path)
-                parts = []
-                for slide in prs.slides:
-                    for shape in slide.shapes:
-                        if hasattr(shape, "text"):
-                            parts.append(shape.text)
-                return "\n".join(parts)
+                from npcpy.data.load import load_pptx
+
+                return load_pptx(file_path).removesuffix("\n")
             if ext in (".xlsx", ".xls"):
                 import pandas as pd
                 sheets = pd.read_excel(file_path, sheet_name=None)

@@ -11,6 +11,9 @@ import subprocess
 
 try:
     from docx import Document
+    from docx.oxml.ns import qn
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
 except ImportError:
     Document = None
 
@@ -65,8 +68,14 @@ def load_docx(file_path):
     if Document is None:
         raise ImportError("Please install python-docx to load .docx files.")
     doc = Document(file_path)
-    full_text = "\n".join([para.text for para in doc.paragraphs])
-    return full_text
+    parts = []
+    for element in doc.element.body:
+        if element.tag == qn("w:p"):
+            parts.append(Paragraph(element, doc).text)
+        elif element.tag == qn("w:tbl"):
+            table = Table(element, doc)
+            parts.extend("\t".join(cell.text for cell in row.cells) for row in table.rows)
+    return "\n".join(parts)
 
 def load_pptx(file_path):
     if Presentation is None:
@@ -75,7 +84,10 @@ def load_pptx(file_path):
     full_text = ""
     for slide in prs.slides:
         for shape in slide.shapes:
-            if hasattr(shape, "text"):
+            if shape.has_table:
+                for row in shape.table.rows:
+                    full_text += "\t".join(cell.text for cell in row.cells) + "\n"
+            elif hasattr(shape, "text"):
                 full_text += shape.text + "\n"
     return full_text
 
