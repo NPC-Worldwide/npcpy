@@ -221,5 +221,6 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `transformers` | HuggingFace model ID | Full HuggingFace transformers |
 | `trustedrouter` | `deepseek/deepseek-v4-flash`, `trustedrouter/zdr` | [TrustedRouter](https://trustedrouter.com) privacy-focused OpenAI-compatible gateway running in hardware-attested Confidential Space TEEs with live `/v1/models` discovery, `trustedrouter/*` privacy presets, and optional `extra_body={"min_privacy": ...}` floors; requires `TRUSTEDROUTER_API_KEY`, optional `TRUSTEDROUTER_API_URL` override |
 | `uberllm` | `deepseek/deepseek-v4.1-flash` | [MartLLM](https://martllm.com/models) OpenAI-compatible gateway for text models under `vendor/model` IDs; requires `UBERLLM_API_KEY`, optional `UBERLLM_API_URL` override |
+| `worldrouter` | `claude-opus-5-5:value-lite` | [WorldRouter](https://router.worldclaw.ai) prepaid OpenAI-compatible gateway for Claude, GPT, Gemini, DeepSeek, GLM and Kimi, using plain model IDs such as `deepseek-v4-flash`, plus route suffixes such as `claude-opus-5-5:value-lite` or `glm-5.3`; requires `WORLDROUTER_API_KEY`, optional `WORLDROUTER_API_URL` override |
 
 If no provider is specified and no NPC is given, npcpy defaults to `ollama` with `llama3.2` (or `llava:7b` if images are present).

@@ -20,6 +20,7 @@ from npcpy.npc_sysenv import (
     TRUSTEDROUTER_DEFAULT_MODEL,
     LLMTR_DEFAULT_MODEL,
     MORSE_DEFAULT_MODEL,
+    WORLDROUTER_DEFAULT_MODEL,
 )
 
 from npcpy.gen.response import get_litellm_response
@@ -265,6 +266,11 @@ def resolve_model_provider(
             m = MORSE_DEFAULT_MODEL
         a_url = a_url or os.environ.get("MORSE_API_URL") or "https://inference.trymorse.ai/v1"
         a_key = a_key or os.environ.get("MORSE_API_KEY")
+    if p == "worldrouter":
+        if m is None:
+            m = WORLDROUTER_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("WORLDROUTER_API_URL") or "https://inference-api.worldrouter.ai/v1"
+        a_key = a_key or os.environ.get("WORLDROUTER_API_KEY")
     return m, p, a_url, a_key
 
 

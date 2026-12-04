@@ -1323,6 +1323,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>WorldRouter</summary>
+
+Set `WORLDROUTER_API_KEY` and use `provider="worldrouter"` with a model ID from WorldRouter's model list (`GET https://inference-api.worldrouter.ai/v1/models` with your key), for example `claude-opus-5-5:value-lite` (default; the `:value-lite` suffix selects one of WorldRouter's pricing routes for the same model), `deepseek-v4-flash`, `glm-5.3` or `kimi-k3`. Requests go to the OpenAI-compatible Base URL `https://inference-api.worldrouter.ai/v1`; set `WORLDROUTER_API_URL` to override it. Usage is prepaid and billed per token; per-model prices are on the [model list](https://router.worldclaw.ai/models) and keys are created at [router.worldclaw.ai](https://router.worldclaw.ai).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="claude-opus-5-5:value-lite", provider="worldrouter")
+print(response["response"])
+```
+
+</details>
 
 ## QLLM-PAM (local, attention-free)
 
