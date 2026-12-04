@@ -349,6 +349,45 @@ def search_specstream(query: str, num_results: int = 5, api_key: str = None):
         print(f"SpecStream search failed: {e}")
     return []
 
+def search_webrouter(query: str, num_results: int = 5, api_key: str = None, backend: str = 'auto'):
+    """Search the web through WebRouter (https://github.com/Nimbleway/webrouter).
+
+    With no key it uses WebRouter's keyless search backends and falls back
+    between them. Keys in the environment are not read: to use a keyed
+    backend, pass its name as `backend` (for example 'brave') with `api_key`.
+    """
+    try:
+        from web_router import WebRouter
+    except ImportError:
+        print('webrouter not installed. Install it with: pip install "webrouter>=0.17.0"')
+        return []
+
+    backend = backend or 'auto'
+    provider_config = {}
+    if api_key:
+        if backend == 'auto':
+            print("WebRouter: pass a backend name (for example provider='webrouter:brave') with api_key")
+            return []
+        provider_config[backend] = {'api_key': api_key}
+
+    try:
+        with WebRouter(backend, use_environment=False, provider_config=provider_config) as router:
+            response = router.search(query, max_results=num_results, data_apis=False)
+        return [
+            {
+                'title': r.title or '',
+                'link': r.url or '',
+                'content': r.description or r.content or ''
+            }
+            for r in (response.results or [])[:num_results]
+        ]
+    except Exception as e:
+        message = str(e)[:200]
+        if api_key:
+            message = message.replace(api_key, '***')
+        print(f"WebRouter search failed ({type(e).__name__}): {message}")
+    return []
+
 def search_perplexity(
     query: str,
     api_key: str = None,
@@ -478,6 +517,10 @@ def search_web(
 
     elif provider == 'specstream':
         results = search_specstream(query, num_results=num_results, api_key=api_key)
+
+    elif provider == 'webrouter' or provider.startswith('webrouter:'):
+        backend = provider.partition(':')[2] or 'auto'
+        results = search_webrouter(query, num_results=num_results, api_key=api_key, backend=backend)
 
     elif provider == 'google':
         if _google_search is None:
