@@ -60,6 +60,23 @@ GEMINI_API_KEY=test-gemini-key
         finally:
             shutil.rmtree(temp_dir)
 
+    def test_airplane_mode_skips_external_providers(self, monkeypatch, tmp_path):
+        """airplane_mode=True must not list API-key providers."""
+        from npcpy import npc_sysenv
+
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-test123")
+        monkeypatch.setattr(npc_sysenv, "check_internet_connection", lambda *a, **k: True)
+        monkeypatch.setattr(
+            npc_sysenv.requests, "get",
+            lambda *args, **kwargs: (_ for _ in ()).throw(OSError()),
+        )
+
+        offline = npc_sysenv.get_locally_available_models(str(tmp_path), airplane_mode=True)
+        online = npc_sysenv.get_locally_available_models(str(tmp_path), airplane_mode=False)
+
+        assert "openai" in online.values()
+        assert "openai" not in offline.values()
+
 
 class TestMiniMaxProvider:
     """Test MiniMax model registration in npc_sysenv."""

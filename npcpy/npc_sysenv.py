@@ -267,14 +267,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
                         key, value = line.split("=", 1)
                         env_vars[key.strip()] = value.strip().strip("\"'")
 
-    internet_available = check_internet_connection()
-    if not internet_available:
-        logging.info("No internet connection detected. External API calls will be skipped.")
-        airplane_mode = True
-    else:
-        logging.info("Internet connection detected. Proceeding based on 'airplane_mode' parameter.")
-
-    airplane_mode = False
     if not airplane_mode:
         timeout_seconds = 3.5
 
