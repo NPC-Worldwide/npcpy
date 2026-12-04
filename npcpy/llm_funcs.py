@@ -54,6 +54,7 @@ def gen_image(
     Returns:
         List[PIL.Image.Image]: A list of generated PIL Image objects.
     """
+    api_url = None
     if model is not None and provider is not None:
         pass
     elif model is not None and provider is None:
@@ -75,7 +76,7 @@ def gen_image(
         attachments=input_images,
         n_images=n_images, 
         api_key=api_key,
-        
+        api_url=api_url,
     )
     if save:
         if len(filename) == 0 :
