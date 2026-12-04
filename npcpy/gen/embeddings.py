@@ -175,8 +175,13 @@ def get_hf_image_embeddings(
                 img = Image.open(path).convert("RGB")
                 inputs = processor(images=img, return_tensors="pt").to(device)
                 outputs = model(**inputs)
-                # Mean-pool the final hidden state and L2-normalize.
-                vec = outputs.last_hidden_state.mean(dim=1).squeeze().cpu().numpy()
+                hidden = outputs.last_hidden_state
+                if model_name == "nomic-ai/nomic-embed-vision-v1.5":
+                    # Nomic vision embeddings are the CLS token (see the model card).
+                    vec = hidden[:, 0].squeeze().cpu().numpy()
+                else:
+                    # Mean-pool the final hidden state and L2-normalize.
+                    vec = hidden.mean(dim=1).squeeze().cpu().numpy()
                 embeddings.append(_normalize_embedding(vec))
     else:
         session = backend
@@ -186,8 +191,9 @@ def get_hf_image_embeddings(
             pixel_values = inputs["pixel_values"].astype("float32")
             outputs = session.run(None, {"pixel_values": pixel_values})
             last_hidden_state = outputs[0]
-            # Mean-pool the final hidden state and L2-normalize.
-            vec = last_hidden_state.mean(axis=1).squeeze()
+            # The ONNX path is only used for Nomic vision, whose embedding is
+            # the CLS token of the final hidden state (see the model card).
+            vec = last_hidden_state[:, 0].squeeze()
             embeddings.append(_normalize_embedding(vec))
     return embeddings
 
