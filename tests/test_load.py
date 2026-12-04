@@ -273,6 +273,59 @@ class TestLoadPDF:
             shutil.rmtree(temp_dir)
 
 
+@pytest.mark.parametrize("use_knowledge_store", [False, True])
+def test_load_docx_table_text(tmp_path, use_knowledge_store):
+    docx = pytest.importorskip("docx")
+    from npcpy.data.load import load_docx
+    from npcpy.memory.knowledge_store import KnowledgeStore
+
+    document = docx.Document()
+    document.add_paragraph("Quarterly results")
+    table = document.add_table(rows=2, cols=2)
+    table.cell(0, 0).text = "Region"
+    table.cell(0, 1).text = "Revenue"
+    table.cell(1, 0).text = "North"
+    table.cell(1, 1).text = "120"
+    path = str(tmp_path / "results.docx")
+    document.save(path)
+
+    load = load_docx
+    if use_knowledge_store:
+        load = KnowledgeStore(str(tmp_path))._extract_text
+    assert load(path).splitlines() == [
+        "Quarterly results",
+        "Region\tRevenue",
+        "North\t120",
+    ]
+
+
+@pytest.mark.parametrize("use_knowledge_store", [False, True])
+def test_load_pptx_table_text(tmp_path, use_knowledge_store):
+    pptx = pytest.importorskip("pptx")
+    from npcpy.data.load import load_pptx
+    from npcpy.memory.knowledge_store import KnowledgeStore
+
+    presentation = pptx.Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    slide.shapes.add_textbox(0, 0, 1000000, 300000).text = "Quarterly results"
+    table = slide.shapes.add_table(2, 2, 0, 300000, 1000000, 600000).table
+    table.cell(0, 0).text = "Region"
+    table.cell(0, 1).text = "Revenue"
+    table.cell(1, 0).text = "North"
+    table.cell(1, 1).text = "120"
+    path = str(tmp_path / "results.pptx")
+    presentation.save(path)
+
+    load = load_pptx
+    if use_knowledge_store:
+        load = KnowledgeStore(str(tmp_path))._extract_text
+    assert load(path).splitlines() == [
+        "Quarterly results",
+        "Region\tRevenue",
+        "North\t120",
+    ]
+
+
 @pytest.mark.slow
 class TestLoadAudio:
     """Test audio file loading - requires faster_whisper (slow, loads model)."""
