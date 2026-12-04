@@ -1813,7 +1813,7 @@ class TestWorldRouterRouting:
         monkeypatch.delenv("WORLDROUTER_API_URL", raising=False)
         monkeypatch.setenv("WORLDROUTER_API_KEY", "test-key")
         m, p, url, key = resolve_model_provider(provider="worldrouter")
-        assert (m, p) == ("claude-sonnet-5-5", "worldrouter")
+        assert (m, p) == ("claude-opus-5-5:value-lite", "worldrouter")
         assert url == "https://inference-api.worldrouter.ai/v1"
         assert key == "test-key"
 
@@ -1824,21 +1824,21 @@ class TestWorldRouterRouting:
         calls = []
         monkeypatch.setattr(response_module, "completion", lambda **kwargs: calls.append(kwargs))
         with pytest.raises(ValueError, match="WORLDROUTER_API_KEY"):
-            get_llm_response("Hello", model="claude-sonnet-5-5", provider="worldrouter")
+            get_llm_response("Hello", model="claude-opus-5-5:value-lite", provider="worldrouter")
         assert calls == []
 
     def test_resolve_defaults(self, monkeypatch):
         monkeypatch.delenv("WORLDROUTER_API_URL", raising=False)
         monkeypatch.setenv("WORLDROUTER_API_KEY", "test-key")
-        m, p, url, key = resolve_model_provider(model="claude-sonnet-5-5", provider="worldrouter")
-        assert (m, p) == ("claude-sonnet-5-5", "worldrouter")
+        m, p, url, key = resolve_model_provider(model="claude-opus-5-5:value-lite", provider="worldrouter")
+        assert (m, p) == ("claude-opus-5-5:value-lite", "worldrouter")
         assert url == "https://inference-api.worldrouter.ai/v1"
         assert key == "test-key"
 
     def test_resolve_env_url_override(self, monkeypatch):
         monkeypatch.setenv("WORLDROUTER_API_URL", "https://example.test/v1")
         monkeypatch.setenv("WORLDROUTER_API_KEY", "env-key")
-        _, p, url, key = resolve_model_provider(model="claude-sonnet-5-5", provider="worldrouter")
+        _, p, url, key = resolve_model_provider(model="claude-opus-5-5:value-lite", provider="worldrouter")
         assert p == "worldrouter"
         assert url == "https://example.test/v1"
         assert key == "env-key"
@@ -1847,13 +1847,13 @@ class TestWorldRouterRouting:
         monkeypatch.setenv("WORLDROUTER_API_URL", "https://example.test/v1")
         monkeypatch.setenv("WORLDROUTER_API_KEY", "env-key")
         _, _, url, key = resolve_model_provider(
-            model="claude-sonnet-5-5", provider="worldrouter",
+            model="claude-opus-5-5:value-lite", provider="worldrouter",
             api_url="https://other.test/v1", api_key="arg-key",
         )
         assert url == "https://other.test/v1"
         assert key == "arg-key"
 
-    @pytest.mark.parametrize("model", ["claude-sonnet-5-5", "deepseek-v4-flash"])
+    @pytest.mark.parametrize("model", ["claude-opus-5-5:value-lite", "deepseek-v4-flash"])
     def test_request_keeps_model_id(self, monkeypatch, model):
         """The request hits <base>/chat/completions with the key and the model ID unchanged."""
         import json

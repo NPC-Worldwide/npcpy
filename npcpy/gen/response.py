@@ -2750,7 +2750,7 @@ def get_litellm_response(
             raise ValueError("Morse requires MORSE_API_KEY or an explicit api_key.")
         provider = "openai"
     elif provider == 'worldrouter':
-        model = model or "claude-sonnet-5-5"
+        model = model or "claude-opus-5-5:value-lite"
         api_url = api_url or os.environ.get("WORLDROUTER_API_URL") or "https://inference-api.worldrouter.ai/v1"
         api_key = api_key or os.environ.get("WORLDROUTER_API_KEY")
         if not api_key:
