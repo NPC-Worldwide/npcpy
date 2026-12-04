@@ -286,6 +286,7 @@ def test_load_docx_table_text(tmp_path, use_knowledge_store):
     table.cell(0, 1).text = "Revenue"
     table.cell(1, 0).text = "North"
     table.cell(1, 1).text = "120"
+    document.add_paragraph("Revenue is in thousands.")
     path = str(tmp_path / "results.docx")
     document.save(path)
 
@@ -296,6 +297,7 @@ def test_load_docx_table_text(tmp_path, use_knowledge_store):
         "Quarterly results",
         "Region\tRevenue",
         "North\t120",
+        "Revenue is in thousands.",
     ]
 
 

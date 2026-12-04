@@ -11,6 +11,9 @@ import subprocess
 
 try:
     from docx import Document
+    from docx.oxml.ns import qn
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
 except ImportError:
     Document = None
 
@@ -65,9 +68,13 @@ def load_docx(file_path):
     if Document is None:
         raise ImportError("Please install python-docx to load .docx files.")
     doc = Document(file_path)
-    parts = [para.text for para in doc.paragraphs]
-    for table in doc.tables:
-        parts.extend("\t".join(cell.text for cell in row.cells) for row in table.rows)
+    parts = []
+    for element in doc.element.body:
+        if element.tag == qn("w:p"):
+            parts.append(Paragraph(element, doc).text)
+        elif element.tag == qn("w:tbl"):
+            table = Table(element, doc)
+            parts.extend("\t".join(cell.text for cell in row.cells) for row in table.rows)
     return "\n".join(parts)
 
 def load_pptx(file_path):
