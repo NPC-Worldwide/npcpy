@@ -608,6 +608,127 @@ def test_search_web_specstream_provider():
     specstream.assert_called_once_with("python", num_results=3, api_key="k")
     assert "Citation: https://www.python.org/" in content_str
     assert link_str.strip() == "https://www.python.org/"
+
+
+def _fake_webrouter(monkeypatch, results=None, error=None):
+    """Install a stand-in web_router module that records how WebRouter is used"""
+    import sys
+    import types
+
+    calls = {}
+
+    class FakeWebRouter:
+        def __init__(self, provider="auto", **kwargs):
+            calls["provider"] = provider
+            calls["init"] = kwargs
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            calls["closed"] = True
+
+        def search(self, query, **kwargs):
+            calls["query"] = query
+            calls["search"] = kwargs
+            if error is not None:
+                raise error
+            return types.SimpleNamespace(results=results or [])
+
+    module = types.ModuleType("web_router")
+    module.WebRouter = FakeWebRouter
+    monkeypatch.setitem(sys.modules, "web_router", module)
+    return calls
+
+
+def test_webrouter_search(monkeypatch):
+    """Test WebRouter keyless search request and result mapping (mocked)"""
+    from types import SimpleNamespace
+    from npcpy.data.web import search_webrouter
+
+    calls = _fake_webrouter(monkeypatch, results=[
+        SimpleNamespace(title="Python", url="https://www.python.org/", description="The official home of Python.", content=None),
+        SimpleNamespace(title="Docs", url="https://docs.python.org/3/", description=None, content="Python documentation."),
+        SimpleNamespace(title="Wiki", url="https://en.wikipedia.org/wiki/Python", description="Python on Wikipedia.", content=None),
+    ])
+    results = search_webrouter("python", num_results=2)
+
+    assert results == [
+        {"title": "Python", "link": "https://www.python.org/", "content": "The official home of Python."},
+        {"title": "Docs", "link": "https://docs.python.org/3/", "content": "Python documentation."},
+    ]
+    assert calls["provider"] == "auto"
+    assert calls["init"] == {"use_environment": False, "provider_config": {}}
+    assert calls["query"] == "python"
+    assert calls["search"] == {"max_results": 2, "data_apis": False}
+    assert calls["closed"]
+
+
+def test_webrouter_search_ignores_environment_keys(monkeypatch):
+    """A key that is only in the environment is not passed to WebRouter"""
+    from npcpy.data.web import search_webrouter
+
+    monkeypatch.setenv("BRAVE_SEARCH_API_KEY", "env-only-key")
+    calls = _fake_webrouter(monkeypatch)
+    assert search_webrouter("python") == []
+    assert calls["init"] == {"use_environment": False, "provider_config": {}}
+
+
+def test_webrouter_search_forwards_explicit_key(monkeypatch):
+    """An explicit api_key is passed only to the named backend"""
+    from npcpy.data.web import search_webrouter
+
+    calls = _fake_webrouter(monkeypatch)
+    search_webrouter("python", api_key="test-key", backend="brave")
+    assert calls["provider"] == "brave"
+    assert calls["init"] == {"use_environment": False, "provider_config": {"brave": {"api_key": "test-key"}}}
+
+
+def test_webrouter_search_key_without_backend(monkeypatch):
+    """An api_key without a backend name returns no results and builds no router"""
+    from npcpy.data.web import search_webrouter
+
+    calls = _fake_webrouter(monkeypatch)
+    assert search_webrouter("python", api_key="test-key") == []
+    assert calls == {}
+
+
+def test_webrouter_search_error(monkeypatch, capsys):
+    """A failed search returns no results and does not print the key"""
+    from npcpy.data.web import search_webrouter
+
+    _fake_webrouter(monkeypatch, error=RuntimeError("401 for key test-key"))
+    assert search_webrouter("python", api_key="test-key", backend="brave") == []
+    out = capsys.readouterr().out
+    assert "WebRouter search failed" in out
+    assert "test-key" not in out
+
+
+def test_webrouter_search_not_installed(monkeypatch):
+    """Without the webrouter package the provider returns no results"""
+    import sys
+    from npcpy.data.web import search_webrouter
+
+    monkeypatch.setitem(sys.modules, "web_router", None)
+    assert search_webrouter("python") == []
+
+
+def test_search_web_webrouter_provider():
+    """search_web routes provider='webrouter' and 'webrouter:<backend>' and formats citations (mocked)"""
+    from unittest.mock import patch
+
+    hits = [{"title": "Python", "link": "https://www.python.org/", "content": "The official home of Python."}]
+    with patch("npcpy.data.web.search_webrouter", return_value=hits) as webrouter:
+        content_str, link_str = search_web("python", num_results=3, provider="webrouter")
+        search_web("python", num_results=3, provider="webrouter:brave", api_key="k")
+
+    assert webrouter.call_args_list[0].args == ("python",)
+    assert webrouter.call_args_list[0].kwargs == {"num_results": 3, "api_key": None, "backend": "auto"}
+    assert webrouter.call_args_list[1].kwargs == {"num_results": 3, "api_key": "k", "backend": "brave"}
+    assert "Citation: https://www.python.org/" in content_str
+    assert link_str.strip() == "https://www.python.org/"
+
+
 def test_search_web_default_provider_formats_citations():
     """Default provider (startpage) returns [content_str, link_str] like the others (mocked)"""
     from unittest.mock import patch
