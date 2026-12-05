@@ -156,7 +156,7 @@ async def tts_elevenlabs_stream(
 
         async for message in ws:
             data = json.loads(message)
-            if "audio" in data:
+            if data.get("audio"):
                 chunk = base64.b64decode(data["audio"])
                 all_audio.append(chunk)
                 if on_chunk:

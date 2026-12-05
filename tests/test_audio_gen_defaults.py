@@ -196,3 +196,40 @@ def test_generate_music_fallback_does_not_send_elevenlabs_key_to_replicate(monke
     assert seen["replicate_key"] != "eleven-explicit"
     assert result["provider"] == "replicate"
     assert result["audio"] == b"wav-bytes"
+
+
+def test_tts_elevenlabs_stream_ignores_null_audio_frames(monkeypatch):
+    events = [
+        {"audio": base64.b64encode(b"\x01\x02").decode()},
+        {"audio": None, "normalizedAlignment": {}},
+        {"audio": "", "isFinal": False},
+        {"audio": None, "isFinal": True},
+    ]
+
+    class FakeWebSocket:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def send(self, message):
+            pass
+
+        async def __aiter__(self):
+            for event in events:
+                yield json.dumps(event)
+
+    def connect(url):
+        return FakeWebSocket()
+
+    monkeypatch.setitem(sys.modules, "websockets", types.SimpleNamespace(connect=connect))
+
+    chunks = []
+    audio = asyncio.run(
+        audio_gen.tts_elevenlabs_stream("hello", api_key="test-key", on_chunk=chunks.append)
+    )
+
+    assert audio == b"\x01\x02"
+    assert chunks == [b"\x01\x02"]
+
