@@ -851,6 +851,16 @@ def search_kg():
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
+def _get_kg_chroma_collection():
+    """Open (or create) the Chroma collection holding embedded KG facts."""
+    import chromadb
+    chroma_db_path = app.config.get('CHROMA_DB_PATH')
+    if not chroma_db_path:
+        data_dir = app.config.get('DATA_DIR') or get_data_dir()
+        chroma_db_path = os.path.join(data_dir, 'chroma_db')
+        app.config['CHROMA_DB_PATH'] = chroma_db_path
+    client = chromadb.PersistentClient(path=chroma_db_path)
+    return client.get_or_create_collection("kg_facts")
 @app.route('/api/kg/embed', methods=['POST'])
 def embed_kg_facts():
     """Embed existing facts from YAML stores to Chroma for semantic search"""
@@ -861,9 +871,7 @@ def embed_kg_facts():
         _, facts_df, _ = load_kg_data(store_paths)
         if facts_df.empty:
             return jsonify({"message": "No facts to embed", "count": 0})
-        chroma_db_path = app.config.get('CHROMA_DB_PATH')
-        if not chroma_db_path:
-            return jsonify({"error": "CHROMA_DB_PATH not configured"}), 500
+        chroma_collection = _get_kg_chroma_collection()
         from npcpy.memory.knowledge_graph import store_fact_with_embedding
         import hashlib
         embedded_count = 0
@@ -914,9 +922,7 @@ def search_kg_semantic():
         limit = request.args.get('limit', 10, type=int)
         if not q:
             return jsonify({"error": "Query parameter 'q' is required"}), 400
-        chroma_db_path = app.config.get('CHROMA_DB_PATH')
-        if not chroma_db_path:
-            return jsonify({"error": "CHROMA_DB_PATH not configured", "facts": [], "query": q}), 500
+        chroma_collection = _get_kg_chroma_collection()
         try:
             query_embedding = get_embeddings([q], "nomic-embed-text", "ollama")[0]
         except Exception as e:
