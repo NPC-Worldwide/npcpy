@@ -149,6 +149,7 @@ def generate_video_veo3(
     model: str, 
     negative_prompt: str = "",
     output_path: str = "",
+    api_key: str = None,
 ):
     """
     Generate video using Google's Veo 3 API with synchronized audio.
@@ -157,7 +158,8 @@ def generate_video_veo3(
     import os
     from google import genai
     from google.genai import types
-    api_key =os.environ.get('GEMINI_API_KEY')
+    if api_key is None:
+        api_key = os.environ.get('GEMINI_API_KEY')
 
     client = genai.Client(        api_key=api_key)
     
