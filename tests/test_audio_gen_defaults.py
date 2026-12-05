@@ -233,3 +233,40 @@ def test_tts_elevenlabs_stream_ignores_null_audio_frames(monkeypatch):
     assert audio == b"\x01\x02"
     assert chunks == [b"\x01\x02"]
 
+
+
+def _fake_realtime_websocket(events):
+    class FakeWebSocket:
+        async def __aiter__(self):
+            for event in events:
+                yield json.dumps(event)
+
+    return FakeWebSocket()
+
+
+def test_openai_realtime_receive_raises_on_error_event():
+    ws = _fake_realtime_websocket([
+        {
+            "type": "error",
+            "error": {"type": "invalid_request_error", "message": "Invalid value: 'nova'"},
+        },
+        {"type": "response.done", "response": {"status": "completed"}},
+    ])
+
+    with pytest.raises(Exception, match="Invalid value: 'nova'"):
+        asyncio.run(audio_gen.openai_realtime_receive(ws))
+
+
+def test_openai_realtime_receive_raises_on_failed_response():
+    ws = _fake_realtime_websocket([
+        {
+            "type": "response.done",
+            "response": {
+                "status": "failed",
+                "status_details": {"error": {"message": "insufficient_quota"}},
+            },
+        },
+    ])
+
+    with pytest.raises(Exception, match="insufficient_quota"):
+        asyncio.run(audio_gen.openai_realtime_receive(ws))
