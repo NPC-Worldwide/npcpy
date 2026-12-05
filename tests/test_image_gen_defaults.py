@@ -79,7 +79,7 @@ def test_generate_image_openai_keeps_explicit_dims(openai_images):
     assert openai_images.generate.call_args.kwargs["size"] == "1024x1536"
 
 
-def test_generate_image_diffusers_without_dims_uses_its_own_default(monkeypatch):
+def test_generate_image_diffusers_without_dims_keeps_1024(monkeypatch):
     calls = []
 
     def fake_diffusers(**kwargs):
@@ -89,7 +89,20 @@ def test_generate_image_diffusers_without_dims_uses_its_own_default(monkeypatch)
     monkeypatch.setattr(image_gen, "generate_image_diffusers", fake_diffusers)
     image_gen.generate_image("a cat", model="sd", provider="diffusers")
 
-    assert "height" not in calls[0] and "width" not in calls[0]
+    assert (calls[0]["height"], calls[0]["width"]) == (1024, 1024)
+
+
+def test_generate_image_ollama_without_dims_keeps_1024(monkeypatch):
+    calls = []
+
+    def fake_ollama(**kwargs):
+        calls.append(kwargs)
+        return []
+
+    monkeypatch.setattr(image_gen, "ollama_image_gen", fake_ollama)
+    image_gen.generate_image("a cat", model="x/z-image-turbo", provider="ollama")
+
+    assert (calls[0]["height"], calls[0]["width"]) == (1024, 1024)
 
 
 def test_edit_image_openai_default_model_is_not_retired(sent_models, tmp_path):

@@ -486,13 +486,13 @@ def generate_image(
             model_to_use = model
             print(f"🌋 Using standard Diffusers model: {model_to_use}")
 
-        dims = {k: v for k, v in (("height", height), ("width", width)) if v is not None}
         for _ in range(n_images):
             try:
                 image = generate_image_diffusers(
                     prompt=prompt, 
                     model=model_to_use,
-                    **dims
+                    height=height or 1024,
+                    width=width or 1024,
                 )
                 all_generated_pil_images.append(image)
             except MemoryError as e:
@@ -527,8 +527,8 @@ def generate_image(
         images = ollama_image_gen(
             prompt=prompt,
             model=model,
-            height=height,
-            width=width,
+            height=height or 1024,
+            width=width or 1024,
             n_images=n_images,
             api_url=api_url
         )
