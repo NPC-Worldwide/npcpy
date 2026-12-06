@@ -434,8 +434,8 @@ def generate_image(
     prompt: str,
     model: str ,
     provider: str ,
-    height: int = 1024,
-    width: int = 1024,
+    height: Optional[int] = None,
+    width: Optional[int] = None,
     n_images: int = 1,
     api_key: Optional[str] = None,
     api_url: Optional[str] = None,
@@ -451,8 +451,8 @@ def generate_image(
         prompt (str): The prompt for generating/editing the image.
         model (str): The model to use.
         provider (str): The provider to use ('openai', 'diffusers', 'gemini', 'ollama').
-        height (int): The height of the output image.
-        width (int): The width of the output image.
+        height (int): The height of the output image. None lets the provider pick.
+        width (int): The width of the output image. None lets the provider pick.
         n_images (int): Number of images to generate.
         api_key (str): API key for the provider.
         api_url (str): API URL for the provider.
@@ -491,8 +491,8 @@ def generate_image(
                 image = generate_image_diffusers(
                     prompt=prompt, 
                     model=model_to_use,
-                    height=height, 
-                    width=width
+                    height=height or 1024,
+                    width=width or 1024,
                 )
                 all_generated_pil_images.append(image)
             except MemoryError as e:
@@ -527,8 +527,8 @@ def generate_image(
         images = ollama_image_gen(
             prompt=prompt,
             model=model,
-            height=height,
-            width=width,
+            height=height or 1024,
+            width=width or 1024,
             n_images=n_images,
             api_url=api_url
         )
@@ -536,7 +536,7 @@ def generate_image(
 
     else:
         valid_sizes = ["256x256", "512x512", "1024x1024", "1024x1792", "1792x1024"]
-        size = f"{width}x{height}"
+        size = f"{width or 1024}x{height or 1024}"
         
         # [] is not an edit. LiteLLM image generation has no attachment argument,
         # and treating an empty list as an edit rejects a plain generation call.
@@ -578,8 +578,8 @@ def edit_image(
     image_path: str,
     provider: str = "openai",
     model: str = None,
-    height: int = 1024,
-    width: int = 1024,
+    height: Optional[int] = None,
+    width: Optional[int] = None,
     save_path: Optional[str] = None,
     api_key: Optional[str] = None,
 ):

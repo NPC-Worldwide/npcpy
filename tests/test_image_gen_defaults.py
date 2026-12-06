@@ -49,9 +49,60 @@ def test_generate_image_openai_with_empty_attachments(monkeypatch):
     )
 
     images.generate.assert_called_once_with(
-        model="gpt-image-2.5-sunburst", prompt="a cat", n=1, size="1024x1024"
+        model="gpt-image-2.5-sunburst", prompt="a cat", n=1, size="auto"
     )
     images.edit.assert_not_called()
+
+
+@pytest.fixture
+def openai_images(monkeypatch):
+    images = Mock()
+    images.generate.return_value = types.SimpleNamespace(data=[])
+    client = types.SimpleNamespace(images=images)
+    monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=lambda: client))
+    return images
+
+
+def test_gen_image_openai_without_dims_sends_auto_size(openai_images):
+    from npcpy.llm_funcs import gen_image
+
+    gen_image("a cat", model="gpt-image-2.5-sunburst", provider="openai")
+
+    assert openai_images.generate.call_args.kwargs["size"] == "auto"
+
+
+def test_generate_image_openai_keeps_explicit_dims(openai_images):
+    image_gen.generate_image(
+        "a cat", model="gpt-image-2.5-sunburst", provider="openai", height=1536, width=1024
+    )
+
+    assert openai_images.generate.call_args.kwargs["size"] == "1024x1536"
+
+
+def test_generate_image_diffusers_without_dims_keeps_1024(monkeypatch):
+    calls = []
+
+    def fake_diffusers(**kwargs):
+        calls.append(kwargs)
+        return Image.new("RGB", (4, 4))
+
+    monkeypatch.setattr(image_gen, "generate_image_diffusers", fake_diffusers)
+    image_gen.generate_image("a cat", model="sd", provider="diffusers")
+
+    assert (calls[0]["height"], calls[0]["width"]) == (1024, 1024)
+
+
+def test_generate_image_ollama_without_dims_keeps_1024(monkeypatch):
+    calls = []
+
+    def fake_ollama(**kwargs):
+        calls.append(kwargs)
+        return []
+
+    monkeypatch.setattr(image_gen, "ollama_image_gen", fake_ollama)
+    image_gen.generate_image("a cat", model="x/z-image-turbo", provider="ollama")
+
+    assert (calls[0]["height"], calls[0]["width"]) == (1024, 1024)
 
 
 def test_edit_image_openai_default_model_is_not_retired(sent_models, tmp_path):
