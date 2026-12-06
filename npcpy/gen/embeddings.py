@@ -62,13 +62,39 @@ def get_ollama_embeddings(
     )
     return response["embeddings"]
 
+# OpenAI rejects an embeddings request with more than 2048 inputs or more than
+# 300k tokens in total. Characters are a conservative stand-in for tokens.
+OPENAI_EMBED_MAX_INPUTS = 2048
+OPENAI_EMBED_MAX_CHARS = 300_000
+
+
+def _openai_embedding_batches(texts: List[str]):
+    batch, batch_chars = [], 0
+    for text in texts:
+        size = len(text) if isinstance(text, str) else 0
+        if batch and (
+            len(batch) >= OPENAI_EMBED_MAX_INPUTS
+            or batch_chars + size > OPENAI_EMBED_MAX_CHARS
+        ):
+            yield batch
+            batch, batch_chars = [], 0
+        batch.append(text)
+        batch_chars += size
+    if batch:
+        yield batch
+
+
 def get_openai_embeddings(
     texts: List[str], model: str = "text-embedding-3-small"
 ) -> List[List[float]]:
-    """Generate embeddings using OpenAI."""
+    """Generate embeddings using OpenAI, splitting the inputs into batches
+    that fit the per-request limits."""
     client = OpenAI()
-    response = client.embeddings.create(input=texts, model=model)
-    return [embedding.embedding for embedding in response.data]
+    embeddings = []
+    for batch in _openai_embedding_batches(texts):
+        response = client.embeddings.create(input=batch, model=model)
+        embeddings.extend(embedding.embedding for embedding in response.data)
+    return embeddings
 
 def store_embeddings_for_model(
     texts,
