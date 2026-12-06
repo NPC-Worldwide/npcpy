@@ -252,7 +252,7 @@ def stt_openai(
 def stt_gemini(
     audio_data: bytes,
     api_key: str = None,
-    model: str = "gemini-1.5-flash",
+    model: str = "gemini-3.8-flash",
     language: str = None,
     mime_type: str = "audio/wav"
 ) -> dict:
