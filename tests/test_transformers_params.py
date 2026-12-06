@@ -78,3 +78,14 @@ def test_zero_temperature_is_greedy(response_module, generate):
     kw = generate.call_args.kwargs
     assert kw["do_sample"] is False
     assert "temperature" not in kw and "top_p" not in kw and "top_k" not in kw
+
+
+def test_json_format_ignores_reasoning_block(response_module, generate):
+    # Qwen3's <think> tags are not special tokens, so decode() keeps them.
+    generate.tokenizer.decode.return_value = '<think>\nplan\n</think>\n\n{"a": 1}'
+    result = response_module.get_transformers_response(
+        prompt="hi", model=generate.model, tokenizer=generate.tokenizer,
+        format="json",
+    )
+    assert result["response"] == {"a": 1}
+    assert "error" not in result

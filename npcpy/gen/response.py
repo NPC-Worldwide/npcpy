@@ -349,6 +349,13 @@ def handle_streaming_json(api_params):
             except json.JSONDecodeError:
                 pass
 
+def _strip_reasoning(text):
+    """Drop a leading <think>...</think> block emitted by reasoning models."""
+    if "</think>" in text:
+        text = text.rsplit("</think>", 1)[1]
+    return text.strip()
+
+
 def get_transformers_response(
    prompt: str = None,
    model=None,
@@ -445,6 +452,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
    
    if format == "json":
        try:
+           response_content = _strip_reasoning(response_content)
            if response_content.startswith("```json"):
                response_content = response_content.replace("```json", "").replace("```", "").strip()
            parsed_response = json.loads(response_content)
@@ -974,6 +982,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
 
         if format == "json":
             try:
+                response_content = _strip_reasoning(response_content)
                 if response_content.startswith("```json"):
                     response_content = response_content.replace("```json", "").replace("```", "").strip()
                 parsed_response = json.loads(response_content)
@@ -1192,6 +1201,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
             result["messages"].append({"role": "assistant", "content": response_content})
             if format == "json":
                 cleaned = response_content
+                cleaned = _strip_reasoning(cleaned)
                 if cleaned.startswith("```json"):
                     cleaned = cleaned.replace("```json", "").replace("```", "").strip()
                 try:
@@ -1548,6 +1558,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
 
     if format == "json":
         try:
+            response_content = _strip_reasoning(response_content)
             if response_content.startswith("```json"):
                 response_content = response_content.replace("```json", "").replace("```", "").strip()
             parsed_response = json.loads(response_content)
@@ -2427,6 +2438,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
     if format == "json":
         try:
             cleaned = response_content
+            cleaned = _strip_reasoning(cleaned)
             if cleaned.startswith("```json"):
                 cleaned = cleaned.replace("```json", "").replace("```", "").strip()
             parsed_response = json.loads(cleaned)
