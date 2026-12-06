@@ -134,6 +134,7 @@ def gen_video(
                 model=model,
                 negative_prompt=negative_prompt,
                 output_path=output_path,
+                api_key=api_key,
             )
             return {
                 "output": f"High-fidelity video with synchronized audio generated at {output_path}",
