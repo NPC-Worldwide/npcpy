@@ -5220,6 +5220,7 @@ def stream():
                 llm_stream = _stream_llm_cancellable(_llm_callable, stream_id)
                 collected_content = ""
                 collected_tool_calls = []
+                collected_reasoning = ""
                 agent_tool_call_data = {"id": None, "function_name": None, "arguments": ""}
                 last_response_chunk = None
                 for item in llm_stream:
@@ -5290,6 +5291,9 @@ def stream():
                         yield chunk_data
                     elif hasattr(response_chunk, "choices") and response_chunk.choices:
                         delta = response_chunk.choices[0].delta
+                        delta_reasoning = getattr(delta, "reasoning_content", None)
+                        if delta_reasoning:
+                            collected_reasoning += delta_reasoning
                         if hasattr(delta, "content") and delta.content:
                             collected_content += delta.content
                             chunk_data = {
@@ -5375,11 +5379,16 @@ def stream():
                             "arguments": args_for_message
                         }
                     })
-                messages.append({
+                assistant_msg = {
                     "role": "assistant",
                     "content": collected_content,
                     "tool_calls": serialized_tool_calls
-                })
+                }
+                # Thinking-mode providers (DeepSeek) reject the next request if the
+                # tool-call turn is sent back without its reasoning.
+                if collected_reasoning:
+                    assistant_msg["reasoning_content"] = collected_reasoning
+                messages.append(assistant_msg)
                 yield {
                     "type": "tool_execution_start",
                     "tool_calls": [
