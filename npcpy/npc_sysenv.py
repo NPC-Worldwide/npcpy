@@ -22,6 +22,7 @@ TRUSTEDROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4-flash"
 LLMTR_DEFAULT_MODEL = "qwen/qwen3.8-flash"
 MORSE_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 WORLDROUTER_DEFAULT_MODEL = "claude-opus-5-5:value-lite"
+IMPACTRELAY_DEFAULT_MODEL = "gpt-6.1-sol"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
