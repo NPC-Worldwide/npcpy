@@ -96,36 +96,6 @@ def get_openai_embeddings(
         embeddings.extend(embedding.embedding for embedding in response.data)
     return embeddings
 
-def store_embeddings_for_model(
-    texts,
-    embeddings,
-    chroma_client,
-    model,
-    provider,
-    metadata=None,
-):
-    collection_name = f"{provider}_{model}_embeddings"
-    collection = chroma_client.get_collection(collection_name)
-
-    
-    if metadata is None:
-        metadata = [{"text_length": len(text)} for text in texts]  
-        print(
-            "metadata is none, creating metadata for each document as the length of the text"
-        )
-    
-    collection.add(
-        ids=[str(i) for i in range(len(texts))],
-        embeddings=embeddings,
-        metadatas=metadata,  
-        documents=texts,
-    )
-
-def delete_embeddings_from_collection(collection, ids):
-    """Delete embeddings by id from Chroma collection."""
-    if ids:
-        collection.delete(ids=ids)  
-
 def _normalize_embedding(vec: np.ndarray) -> List[float]:
     norm = np.linalg.norm(vec)
     if norm > 0:
@@ -229,7 +199,7 @@ def get_embeddings(
     model: str ,
     provider: str,
 ) -> List[List[float]]:
-    """Generate embeddings using the specified provider and store them in Chroma."""
+    """Generate embeddings using the specified provider."""
     if provider == "ollama":
         embeddings = get_ollama_embeddings(texts, model)
     elif provider == "openai":

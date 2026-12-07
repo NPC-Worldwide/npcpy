@@ -60,60 +60,6 @@ def _get_similar_by_embedding(query, candidates, model='nomic-embed-text',
 
 
 
-def find_similar_facts_chroma(
-    collection,
-    query: str,
-    query_embedding: List[float],
-    n_results: int = 5,
-    metadata_filter: Optional[Dict] = None,
-) -> List[Dict]:
-    """Find facts similar to the query using pre-generated embedding."""
-    try:
-        results = collection.query(
-            query_embeddings=[query_embedding],
-            n_results=n_results,
-            where=metadata_filter,
-        )
-
-        formatted_results = []
-        for i, doc in enumerate(results["documents"][0]):
-            formatted_results.append(
-                {
-                    "fact": doc,
-                    "metadata": results["metadatas"][0][i],
-                    "id": results["ids"][0][i],
-                    "distance": (
-                        results["distances"][0][i] if "distances" in results else None
-                    ),
-                }
-            )
-
-        return formatted_results
-    except Exception as e:
-        logger.warning(f"Error searching in Chroma: {e}")
-        return []
-
-
-def store_fact_with_embedding(
-    collection, fact: str, metadata: dict, embedding: List[float]
-) -> str:
-    """Store a fact with its pre-generated embedding in Chroma DB."""
-    try:
-        fact_id = hashlib.md5(fact.encode()).hexdigest()
-
-        collection.add(
-            documents=[fact],
-            embeddings=[embedding],
-            metadatas=[metadata],
-            ids=[fact_id],
-        )
-
-        return fact_id
-    except Exception as e:
-        logger.warning(f"Error storing fact in Chroma: {e}")
-        return None
-
-
 
 def kg_initial(content,
                model=None,

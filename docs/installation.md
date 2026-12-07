@@ -92,7 +92,6 @@ pip install npcpy[all]
 
 
 ### Fedora Install 
-- python3-dev (fixes hnswlib issues with chroma db)
 - xhost +  (pyautogui)
 - python-tkinter (pyautogui)
 

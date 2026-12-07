@@ -7,98 +7,54 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 from datetime import datetime
 import traceback
-try:
-    import chromadb
-except ImportError:
-    chromadb = None
-except Exception as e: 
-    print(f"An error occurred: {e}")
-    chromadb = None
-    
 
 def search_similar_texts(
     query: str,
     embedding_model: str,
     embedding_provider: str,    
-    chroma_client = None,
-    
     docs_to_embed: Optional[List[str]] = None,
     top_k: int = 15,
 ) -> List[Dict[str, any]]:
     """
-    Search for similar texts using either a Chroma database or direct embedding comparison.
+    Search for similar texts using direct embedding cosine similarity.
     With duplicate filtering.
     """
 
-    print(f"\nQuery to embed: {query}")
+    print("\nQuery to embed:", query)
     embedded_search_term = get_embeddings([query], embedding_model, embedding_provider)[0]
 
     if docs_to_embed is None:
-        
-        collection_name = f"{embedding_provider}_{embedding_model}_embeddings"
-        collection = chroma_client.get_collection(collection_name)
-        results = collection.query(
-            query_embeddings=[embedded_search_term], n_results=top_k * 2  
-        )
-        
-        
-        seen_texts = set()
-        filtered_results = []
-        
-        for idx, (id, distance, document) in enumerate(zip(
-            results["ids"][0], results["distances"][0], results["documents"][0]
-        )):
-            
-            if document not in seen_texts:
-                seen_texts.add(document)
-                filtered_results.append({
-                    "id": id, 
-                    "score": float(distance), 
-                    "text": document
-                })
-                
-                
-                if len(filtered_results) >= top_k:
-                    break
-                    
-        return filtered_results
+        raise ValueError("docs_to_embed is required")
 
-    print(f"\nNumber of documents to embed: {len(docs_to_embed)}")
+    print("\nNumber of documents to embed:", len(docs_to_embed))
 
-    
-    unique_docs = list(dict.fromkeys(docs_to_embed))  
+    unique_docs = list(dict.fromkeys(docs_to_embed))
     raw_embeddings = get_embeddings(unique_docs, embedding_model, embedding_provider)
 
     output_embeddings = []
     unique_doc_indices = []
     
     for idx, emb in enumerate(raw_embeddings):
-        if emb:  
+        if emb:
             output_embeddings.append(emb)
             unique_doc_indices.append(idx)
 
-    
     doc_embeddings = np.array(output_embeddings)
     query_embedding = np.array(embedded_search_term)
 
-    
     if len(doc_embeddings) == 0:
         raise ValueError("No valid document embeddings found")
 
-    
     doc_norms = np.linalg.norm(doc_embeddings, axis=1, keepdims=True)
     query_norm = np.linalg.norm(query_embedding)
 
-    
     if query_norm == 0:
         raise ValueError("Query embedding is zero-length")
 
-    
     cosine_similarities = np.dot(doc_embeddings, query_embedding) / (
         doc_norms.flatten() * query_norm
     )
 
-    
     top_indices = np.argsort(cosine_similarities)[::-1][:top_k]
 
     return [
@@ -109,6 +65,8 @@ def search_similar_texts(
         }
         for idx in top_indices
     ]
+
+
 def execute_search_command(
     command: str,
     messages=None,
@@ -203,7 +161,6 @@ def execute_rag_command(
             command,
             embedding_model,
             embedding_provider,
-            chroma_client=None,  
             
             docs_to_embed=file_contents,  
             top_k=top_k

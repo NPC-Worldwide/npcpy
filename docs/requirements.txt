@@ -1,7 +1,6 @@
 airllm
 anthropic
 beautifulsoup4
-chromadb
 colorama
 diffusers
 duckduckgo-search

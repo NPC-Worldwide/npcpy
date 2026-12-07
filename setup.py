@@ -64,7 +64,6 @@ local_requirements = [
     "sentence_transformers",
     "opencv-python",
     "ollama",
-    "chromadb",
     "diffusers",
     "torch",
     "datasets",
