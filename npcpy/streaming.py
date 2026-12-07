@@ -310,6 +310,15 @@ def resolve_npc_tools(npc, mcp_clients_cache: dict = None,
     return tools_for_llm, tool_executors
 
 
+def mcp_content_text(blocks) -> str:
+    """Join the text of every MCP content block, naming the non-text ones."""
+    return "\n".join(
+        str(block.text) if hasattr(block, 'text')
+        else "[{} content]".format(getattr(block, 'type', 'non-text'))
+        for block in blocks
+    )
+
+
 def execute_tool(tool_name: str, tool_args: dict, tool_id: str,
                  tool_executors: dict, npc=None) -> StreamEvent:
     """Execute a single tool and return a StreamEvent (tool_result or tool_error)."""
@@ -339,7 +348,7 @@ def execute_tool(tool_name: str, tool_args: dict, tool_id: str,
             tool_func = executor.get('tool_func')
             result = tool_func(**(tool_args if isinstance(tool_args, dict) else {}))
             if hasattr(result, 'content') and result.content and len(result.content) > 0:
-                tool_content = str(result.content[0].text)
+                tool_content = mcp_content_text(result.content)
             else:
                 tool_content = str(result) if result is not None else "Tool returned no result"
 

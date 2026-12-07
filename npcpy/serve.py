@@ -116,6 +116,7 @@ from npcpy.streaming import (
     create_chat_stream,
     create_tool_agent_stream,
     accumulate_tool_call_deltas,
+    mcp_content_text,
     create_jinx_stream,
 )
 import json
@@ -5394,7 +5395,7 @@ def stream():
                                     print(f"[MCP] Raw result type: {type(result)}, value: {result}")
                                     if hasattr(result, 'content'):
                                         if result.content and len(result.content) > 0:
-                                            content = str(result.content[0].text)
+                                            content = mcp_content_text(result.content)
                                         else:
                                             content = str(result)
                                     else:
