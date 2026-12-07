@@ -1,3 +1,17 @@
+def _default_video_path(prompt: str, suffix: str) -> str:
+    """Build a unique, filesystem-safe path for a video in the videos directory."""
+    import os
+    import uuid
+
+    from npcpy.npc_sysenv import get_videos_dir
+
+    videos_dir = get_videos_dir()
+    os.makedirs(videos_dir, exist_ok=True)
+    safe_prompt = "".join(c for c in prompt[:20] if c.isalnum() or c in (' ', '-', '_')).rstrip()
+    filename = f"{safe_prompt.replace(' ', '_')}_{uuid.uuid4().hex[:8]}_{suffix}.mp4"
+    return os.path.join(videos_dir, filename)
+
+
 def generate_video_minimax(
     prompt: str,
     model: str = "MiniMax-H3",
@@ -58,9 +72,7 @@ def generate_video_minimax(
             if not video_url:
                 raise RuntimeError("MiniMax completed task did not include a video URL")
             if not output_path:
-                from npcpy.npc_sysenv import get_videos_dir
-                os.makedirs(get_videos_dir(), exist_ok=True)
-                output_path = os.path.join(get_videos_dir(), "minimax_h3.mp4")
+                output_path = _default_video_path(prompt, "minimax")
             video_response = requests.get(video_url, timeout=120)
             video_response.raise_for_status()
             with open(output_path, "wb") as output_file:
@@ -136,11 +148,8 @@ def generate_video_diffusers(
         video_writer.release()
         print(f"Successfully saved {frames.shape[0]} frames to {output_path}")
 
-    from npcpy.npc_sysenv import get_videos_dir
-    _vid_dir = get_videos_dir()
-    os.makedirs(_vid_dir, exist_ok=True)
     if output_path == "":
-        output_path = os.path.join(_vid_dir, prompt[0:8] + ".mp4")
+        output_path = _default_video_path(prompt, "diffusers")
     save_frames_to_video(output.frames, output_path)
     return output_path
 
