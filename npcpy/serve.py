@@ -54,9 +54,6 @@ class SilentUndefined(Undefined):
     def _fail_with_undefined_error(self, *args, **kwargs):
         return ""
 from npcpy.db import generate_message_id, ensure_engine
-from npcpy.memory.knowledge_graph import (
-    find_similar_facts_chroma,
-)
 from npcpy.gen.response import provider_cost_from_usage
 from npcpy.ft.system1 import (
     choice as system1_choice,
@@ -847,104 +844,6 @@ def search_kg():
                     })
                     if len(results["concepts"]) >= limit:
                         break
-        return jsonify(results)
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
-@app.route('/api/kg/embed', methods=['POST'])
-def embed_kg_facts():
-    """Embed existing facts from YAML stores to Chroma for semantic search"""
-    try:
-        data = request.get_json() or {}
-        store_paths = data.get('storePaths', [])
-        batch_size = data.get('batch_size', 10)
-        _, facts_df, _ = load_kg_data(store_paths)
-        if facts_df.empty:
-            return jsonify({"message": "No facts to embed", "count": 0})
-        chroma_db_path = app.config.get('CHROMA_DB_PATH')
-        if not chroma_db_path:
-            return jsonify({"error": "CHROMA_DB_PATH not configured"}), 500
-        from npcpy.memory.knowledge_graph import store_fact_with_embedding
-        import hashlib
-        embedded_count = 0
-        skipped_count = 0
-        statements = facts_df['statement'].dropna().tolist()
-        for i in range(0, len(statements), batch_size):
-            batch = statements[i:i + batch_size]
-            try:
-                embeddings = get_embeddings(batch, "nomic-embed-text", "ollama")
-            except Exception as e:
-                print(f"Failed to get embeddings for batch {i}: {e}")
-                continue
-            for j, statement in enumerate(batch):
-                fact_id = hashlib.md5(statement.encode()).hexdigest()
-                try:
-                    existing = chroma_collection.get(ids=[fact_id])
-                    if existing and existing.get('ids'):
-                        skipped_count += 1
-                        continue
-                except Exception:
-                    pass
-                row = facts_df[facts_df['statement'] == statement].iloc[0] if len(facts_df[facts_df['statement'] == statement]) > 0 else None
-                metadata = {
-                    "generation": int(row.get('generation', 0)) if row is not None and pd.notna(row.get('generation')) else 0,
-                    "origin": str(row.get('origin', '')) if row is not None else '',
-                    "type": str(row.get('type', '')) if row is not None else '',
-                }
-                result = store_fact_with_embedding(
-                    chroma_collection, statement, metadata, embeddings[j]
-                )
-                if result:
-                    embedded_count += 1
-        return jsonify({
-            "message": f"Embedded {embedded_count} facts, skipped {skipped_count} existing",
-            "embedded": embedded_count,
-            "skipped": skipped_count,
-            "total_facts": len(statements)
-        })
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({"error": str(e)}), 500
-@app.route('/api/kg/search/semantic')
-def search_kg_semantic():
-    """Semantic search for facts using vector similarity"""
-    try:
-        q = request.args.get('q', '').strip()
-        store_paths = request.args.getlist('storePaths')
-        limit = request.args.get('limit', 10, type=int)
-        if not q:
-            return jsonify({"error": "Query parameter 'q' is required"}), 400
-        chroma_db_path = app.config.get('CHROMA_DB_PATH')
-        if not chroma_db_path:
-            return jsonify({"error": "CHROMA_DB_PATH not configured", "facts": [], "query": q}), 500
-        try:
-            query_embedding = get_embeddings([q], "nomic-embed-text", "ollama")[0]
-        except Exception as e:
-            return jsonify({
-                "error": f"Failed to generate embedding: {str(e)}",
-                "facts": [],
-                "query": q
-            }), 200
-        similar_facts = find_similar_facts_chroma(
-            chroma_collection,
-            q,
-            query_embedding=query_embedding,
-            n_results=limit,
-            metadata_filter=None
-        )
-        results = {
-            "facts": [
-                {
-                    "statement": f["fact"],
-                    "distance": f.get("distance"),
-                    "metadata": f.get("metadata", {}),
-                    "id": f.get("id")
-                }
-                for f in similar_facts
-            ],
-            "query": q,
-            "total": len(similar_facts)
-        }
         return jsonify(results)
     except Exception as e:
         traceback.print_exc()
