@@ -289,7 +289,15 @@ async def openai_realtime_receive(ws, on_audio=None, on_text=None):
             if on_text:
                 on_text(text)
 
+        elif event_type == "error":
+            raise Exception(f"OpenAI Realtime error: {event.get('error', event)}")
+
         elif event_type == "response.done":
+            response = event.get("response") or {}
+            if response.get("status") == "failed":
+                raise Exception(
+                    f"OpenAI Realtime response failed: {response.get('status_details', response)}"
+                )
             break
 
     return b''.join(audio_chunks), ''.join(text_chunks)
