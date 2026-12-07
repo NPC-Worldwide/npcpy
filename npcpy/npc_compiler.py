@@ -4024,7 +4024,11 @@ class Agent(NPC):
             extracted = [extract_tc(tc) for tc in tool_calls]
             log(f"[agent:{self.name}] tool_calls: {[name for _, name, _ in extracted]}")
 
-            messages.append({
+            # get_llm_response already stored this turn with the model's
+            # reasoning (DeepSeek reasoning_content / Anthropic thinking_blocks),
+            # which thinking-mode providers require on the next request. Replace
+            # that turn instead of appending a second one that drops it.
+            assistant_turn = {
                 "role": "assistant",
                 "content": None,
                 "tool_calls": [
@@ -4035,7 +4039,13 @@ class Agent(NPC):
                     }
                     for tc_id, name, args in extracted
                 ],
-            })
+            }
+            if messages and messages[-1].get("role") == "assistant" and "tool_calls" in messages[-1]:
+                prev_turn = messages.pop()
+                for _key in ("reasoning_content", "thinking_blocks"):
+                    if prev_turn.get(_key):
+                        assistant_turn[_key] = prev_turn[_key]
+            messages.append(assistant_turn)
 
             for tc_id, name, args in extracted:
                 if not ask(name, args):
