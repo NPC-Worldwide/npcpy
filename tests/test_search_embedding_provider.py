@@ -24,10 +24,7 @@ def search_module():
     with patch.dict(sys.modules, {
         "npcpy.data.load": SimpleNamespace(load_file_contents=Mock()),
         "npcpy.data.web": SimpleNamespace(search_web=Mock()),
-        "npcpy.gen.embeddings": SimpleNamespace(
-            get_embeddings=fake_get_embeddings,
-            get_ollama_embeddings=Mock(side_effect=AssertionError("ollama used")),
-        ),
+        "npcpy.gen.embeddings": SimpleNamespace(get_embeddings=fake_get_embeddings),
         "npcpy.llm_funcs": SimpleNamespace(get_llm_response=Mock()),
         "npcpy.npc_sysenv": SimpleNamespace(render_markdown=Mock()),
     }):
@@ -44,17 +41,3 @@ def test_docs_path_uses_embedding_provider(search_module):
     assert out[0]["text"] == "a match doc"
     assert calls
     assert all(c[1:] == ("text-embedding-3-small", "openai") for c in calls)
-
-
-def test_chroma_path_uses_embedding_provider(search_module):
-    module, calls = search_module
-    collection = Mock()
-    collection.query.return_value = {
-        "ids": [["1"]], "distances": [[0.1]], "documents": [["doc"]],
-    }
-    client = Mock()
-    client.get_collection.return_value = collection
-    module.search_similar_texts(
-        "q", "text-embedding-3-small", "openai", chroma_client=client,
-    )
-    assert calls == [(["q"], "text-embedding-3-small", "openai")]

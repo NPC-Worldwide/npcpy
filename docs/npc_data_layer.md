@@ -59,7 +59,6 @@ The `Pipeline` class represents a workflow of NPC interactions:
 
 The system uses several persistence mechanisms:
 - SQLite database for conversation history and execution tracking
-- Vector database (ChromaDB) for embeddings and semantic search
 - Filesystem for NPC, jinx, and team definitions
 - Knowledge graphs for contextual memory across sessions
 
