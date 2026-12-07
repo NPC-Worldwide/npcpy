@@ -203,6 +203,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `cloudgpu` | `deepseek-v4.1-flash` | [CloudGPU](https://cloudgpu.app/api/docs?utm_source=github&utm_medium=referral&utm_campaign=202611_seg06_indiedev&utm_content=github_npcpy_provider) OpenAI-compatible API for open models; requires `CLOUDGPU_API_KEY`, optional `CLOUDGPU_API_URL` override |
 | `deepseek` | `deepseek-chat`, `deepseek-reasoner` | Requires `DEEPSEEK_API_KEY` |
 | `gemini` | `gemini-2.0-flash` | Requires `GEMINI_API_KEY` |
+| `impactrelay` | `gpt-6.1-sol` | [Impact Relay](https://impact-relay.com) prepaid OpenAI-compatible gateway for GPT, Claude, Gemini and Grok models under plain model IDs such as `claude-sonnet-5-5` or `gemini-3.8-flash`; requires `IMPACTRELAY_API_KEY`, optional `IMPACTRELAY_API_URL` override |
 | `llamacpp` | path to GGUF file | Direct llama.cpp binding |
 | `lmstudio` | local model name | OpenAI-compatible on port 1234 |
 | `lora` | path to adapter | LoRA fine-tuned adapters |

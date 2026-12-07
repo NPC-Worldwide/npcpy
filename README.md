@@ -1203,6 +1203,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Impact Relay</summary>
+
+Set `IMPACTRELAY_API_KEY` and use `provider="impactrelay"` with a model ID from Impact Relay's public model list (`GET https://api.impact-relay.com/v1/models`, no key needed), for example `gpt-6.1-sol` (default), `claude-sonnet-5-5`, `gemini-3.8-flash` or `grok-4.7`. Requests go to the OpenAI-compatible Base URL `https://api.impact-relay.com/v1`; set `IMPACTRELAY_API_URL` to override it. Usage is prepaid and billed per token; per-model prices are in the model list, and keys are created at [impact-relay.com](https://impact-relay.com). See the [docs](https://impact-relay.com/docs).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="gpt-6.1-sol", provider="impactrelay")
+print(response["response"])
+```
+
+</details>
 <details><summary>LLMTR</summary>
 
 Set `LLMTR_API_KEY` and use `provider="llmtr"` with a `vendor/model` ID from LLMTR's public model list (`GET https://llmtr.com/v1/models`), for example `qwen/qwen3.8-flash` (default), `qwen/qwen3.8-max` or `mistral/devstral-medium-latest`. Requests go to the OpenAI-compatible Base URL `https://llmtr.com/v1`; set `LLMTR_API_URL` to override it. Usage is prepaid; keys are created in the [LLMTR dashboard](https://llmtr.com/dashboard/keys).
