@@ -285,7 +285,7 @@ def load_file_contents(file_path, chunk_size=None):
             )
         elif file_ext == 'JSON':
             data = load_json(file_path)
-            full_content = json.dumps(data, indent=2)
+            full_content = json.dumps(data, indent=2, ensure_ascii=False)
         elif file_ext in ['TXT', 'MD', 'PY', 'JSX', 'TSX', 'TS', 'JS', 'SQL', 'NPC', 'JINX', 'LINE', 'YAML', 'DART', 'JAVA']:
             full_content = load_txt(file_path)
         elif file_ext in ['MP3', 'WAV', 'M4A', 'AAC', 'FLAC', 'OGG']:
