@@ -324,10 +324,16 @@ class MCPClientNPC:
             raise ValueError(f"Invalid MCP server spec: must have 'path', 'command', or 'url'. Got: {server_spec}")
         await self.session.initialize()
         response = await self.session.list_tools()
+        mcp_tools = list(response.tools or [])
+        # tools/list is paginated; mcp 1.x names the field nextCursor, 2.x next_cursor
+        while (cursor := getattr(response, "nextCursor", getattr(response, "next_cursor", None))) is not None:
+            from mcp.types import PaginatedRequestParams
+            response = await self.session.list_tools(params=PaginatedRequestParams(cursor=cursor))
+            mcp_tools.extend(response.tools or [])
         self.available_tools_llm = []
         self.tool_map = {}
-        if response.tools:
-            for mcp_tool in response.tools:
+        if mcp_tools:
+            for mcp_tool in mcp_tools:
                 tool_def = {
                     "type": "function",
                     "function": {
