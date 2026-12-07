@@ -610,7 +610,7 @@ def test_search_web_specstream_provider():
     assert link_str.strip() == "https://www.python.org/"
 
 
-def _fake_webrouter(monkeypatch, results=None, error=None):
+def _fake_webrouter(monkeypatch, results=None, error=None, documents=None, failures=None):
     """Install a stand-in web_router module that records how WebRouter is used"""
     import sys
     import types
@@ -634,6 +634,13 @@ def _fake_webrouter(monkeypatch, results=None, error=None):
             if error is not None:
                 raise error
             return types.SimpleNamespace(results=results or [])
+
+        def extract(self, urls, **kwargs):
+            calls["urls"] = urls
+            calls["extract"] = kwargs
+            if error is not None:
+                raise error
+            return types.SimpleNamespace(documents=documents or [], failures=failures or [])
 
     module = types.ModuleType("web_router")
     module.WebRouter = FakeWebRouter
@@ -780,3 +787,106 @@ def test_execute_search_command_default_provider():
         out = execute_search_command("python", messages=None)
 
     assert "Citation Links: https://www.python.org/" in out["output"]
+
+
+def test_webrouter_extract(monkeypatch):
+    """Test WebRouter keyless page extraction and result mapping (mocked)"""
+    from types import SimpleNamespace
+    from npcpy.data.web import extract_webrouter
+
+    calls = _fake_webrouter(monkeypatch, documents=[
+        SimpleNamespace(title="Python", url="https://www.python.org/", content="# Welcome to Python.org"),
+        SimpleNamespace(title="", url="https://docs.python.org/3/", content=None),
+    ])
+    results = extract_webrouter(["https://www.python.org/", "https://docs.python.org/3/"])
+
+    assert results == [
+        {"title": "Python", "link": "https://www.python.org/", "content": "# Welcome to Python.org"},
+        {"title": "", "link": "https://docs.python.org/3/", "content": ""},
+    ]
+    assert calls["provider"] == "auto"
+    assert calls["init"] == {"use_environment": False, "provider_config": {}}
+    assert calls["urls"] == ["https://www.python.org/", "https://docs.python.org/3/"]
+    assert calls["extract"] == {"format": "markdown", "data_apis": False}
+    assert calls["closed"]
+
+
+def test_webrouter_extract_single_url_and_max_chars(monkeypatch):
+    """A single URL string is accepted and content is cut to max_chars"""
+    from types import SimpleNamespace
+    from npcpy.data.web import extract_webrouter
+
+    calls = _fake_webrouter(monkeypatch, documents=[
+        SimpleNamespace(title="Python", url="https://www.python.org/", content="abcdefghij"),
+    ])
+    results = extract_webrouter("https://www.python.org/", max_chars=4)
+    assert calls["urls"] == ["https://www.python.org/"]
+    assert results[0]["content"] == "abcd"
+
+
+def test_webrouter_extract_reports_failures(monkeypatch, capsys):
+    """Pages that came back are returned and the ones that failed are printed"""
+    from types import SimpleNamespace
+    from npcpy.data.web import extract_webrouter
+
+    _fake_webrouter(
+        monkeypatch,
+        documents=[SimpleNamespace(title="Python", url="https://www.python.org/", content="text")],
+        failures=[SimpleNamespace(url="https://example.invalid/", error="403 for key test-key")],
+    )
+    results = extract_webrouter(["https://www.python.org/", "https://example.invalid/"], api_key="test-key", backend="firecrawl")
+    assert [r["link"] for r in results] == ["https://www.python.org/"]
+    out = capsys.readouterr().out
+    assert "could not read https://example.invalid/" in out
+    assert "test-key" not in out
+
+
+def test_webrouter_extract_ignores_environment_keys(monkeypatch):
+    """A key that is only in the environment is not passed to WebRouter"""
+    from npcpy.data.web import extract_webrouter
+
+    monkeypatch.setenv("FIRECRAWL_API_KEY", "env-only-key")
+    calls = _fake_webrouter(monkeypatch)
+    assert extract_webrouter("https://www.python.org/") == []
+    assert calls["init"] == {"use_environment": False, "provider_config": {}}
+
+
+def test_webrouter_extract_forwards_explicit_key(monkeypatch):
+    """An explicit api_key is passed only to the named backend"""
+    from npcpy.data.web import extract_webrouter
+
+    calls = _fake_webrouter(monkeypatch)
+    extract_webrouter("https://www.python.org/", api_key="test-key", backend="firecrawl")
+    assert calls["provider"] == "firecrawl"
+    assert calls["init"] == {"use_environment": False, "provider_config": {"firecrawl": {"api_key": "test-key"}}}
+
+
+def test_webrouter_extract_key_without_backend_or_urls(monkeypatch):
+    """An api_key without a backend, or no URLs, returns nothing and builds no router"""
+    from npcpy.data.web import extract_webrouter
+
+    calls = _fake_webrouter(monkeypatch)
+    assert extract_webrouter("https://www.python.org/", api_key="test-key") == []
+    assert extract_webrouter([]) == []
+    assert extract_webrouter("") == []
+    assert calls == {}
+
+
+def test_webrouter_extract_error(monkeypatch, capsys):
+    """A failed extract returns nothing and does not print the key"""
+    from npcpy.data.web import extract_webrouter
+
+    _fake_webrouter(monkeypatch, error=RuntimeError("401 for key test-key"))
+    assert extract_webrouter("https://www.python.org/", api_key="test-key", backend="firecrawl") == []
+    out = capsys.readouterr().out
+    assert "WebRouter extract failed" in out
+    assert "test-key" not in out
+
+
+def test_webrouter_extract_not_installed(monkeypatch):
+    """Without the webrouter package extraction returns nothing"""
+    import sys
+    from npcpy.data.web import extract_webrouter
+
+    monkeypatch.setitem(sys.modules, "web_router", None)
+    assert extract_webrouter("https://www.python.org/") == []

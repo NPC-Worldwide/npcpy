@@ -388,6 +388,57 @@ def search_webrouter(query: str, num_results: int = 5, api_key: str = None, back
         print(f"WebRouter search failed ({type(e).__name__}): {message}")
     return []
 
+def extract_webrouter(urls, api_key: str = None, backend: str = 'auto', max_chars: int = None):
+    """Read the full text of one or more pages through WebRouter, for example
+    the links that search_web returned.
+
+    With no key it uses WebRouter's keyless extract backends and falls back
+    between them. Keys in the environment are not read: to use a keyed
+    backend, pass its name as `backend` (for example 'firecrawl') with `api_key`.
+    Returns a list of {'title', 'link', 'content'} dicts, one per page that came
+    back, with `content` in markdown and cut to `max_chars` when given.
+    """
+    try:
+        from web_router import WebRouter
+    except ImportError:
+        print('webrouter not installed. Install it with: pip install "webrouter>=0.17.0"')
+        return []
+
+    if isinstance(urls, str):
+        urls = [urls]
+    urls = [u for u in (urls or []) if u]
+    if not urls:
+        return []
+
+    backend = backend or 'auto'
+    provider_config = {}
+    if api_key:
+        if backend == 'auto':
+            print("WebRouter: pass a backend name (for example backend='firecrawl') with api_key")
+            return []
+        provider_config[backend] = {'api_key': api_key}
+
+    try:
+        with WebRouter(backend, use_environment=False, provider_config=provider_config) as router:
+            response = router.extract(urls, format='markdown', data_apis=False)
+        for failure in response.failures or []:
+            error = failure.error[:200].replace(api_key, '***') if api_key else failure.error[:200]
+            print(f"WebRouter could not read {failure.url}: {error}")
+        return [
+            {
+                'title': d.title or '',
+                'link': d.url or '',
+                'content': (d.content or '')[:max_chars] if max_chars else (d.content or '')
+            }
+            for d in (response.documents or [])
+        ]
+    except Exception as e:
+        message = str(e)[:200]
+        if api_key:
+            message = message.replace(api_key, '***')
+        print(f"WebRouter extract failed ({type(e).__name__}): {message}")
+    return []
+
 def search_perplexity(
     query: str,
     api_key: str = None,
