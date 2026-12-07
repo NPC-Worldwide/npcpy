@@ -2454,6 +2454,9 @@ def _parse_response_format(result, llm_response, format):
     if not isinstance(llm_response, str):
         return
 
+    if format in ("json", "yaml"):
+        llm_response = _strip_reasoning(llm_response)
+
     if format == "json":
         try:
             llm_response = llm_response.strip()
