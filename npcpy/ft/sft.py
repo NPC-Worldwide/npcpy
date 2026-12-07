@@ -316,7 +316,8 @@ def run_sft(
     else:
         return _run_sft_torch(X, y, config, validation_split, format_style)
 
-def load_sft_model(model_path: str, device: str = "cpu", base_model: str = None):
+def load_sft_model(model_path: str, device: str = "cpu", base_model: str = None,
+                   trust_remote_code: bool = False):
     """Load an SFT model or adapter.
 
     model_path can be:
@@ -324,6 +325,10 @@ def load_sft_model(model_path: str, device: str = "cpu", base_model: str = None)
         - an HF Hub repo (e.g. "npc-worldwide/enpisi-coder")
 
     If an HF Hub repo is passed, the single adapter inside it is downloaded first.
+
+    trust_remote_code is False by default: the base model named in an adapter's
+    adapter_config.json is untrusted input, so executing code shipped with that
+    repo must be an explicit opt-in.
     """
     if "/" in model_path and not os.path.isdir(model_path):
         try:
@@ -399,9 +404,9 @@ def load_sft_model(model_path: str, device: str = "cpu", base_model: str = None)
             torch_dtype=torch.float32,
             device_map=device_map,
             attn_implementation="eager",
-            trust_remote_code=True,
+            trust_remote_code=trust_remote_code,
         )
-        tokenizer = AutoTokenizer.from_pretrained(base_model, trust_remote_code=True)
+        tokenizer = AutoTokenizer.from_pretrained(base_model, trust_remote_code=trust_remote_code)
         model = PeftModel.from_pretrained(model, model_path)
     else:
         model = AutoModelForCausalLM.from_pretrained(
@@ -412,7 +417,7 @@ def load_sft_model(model_path: str, device: str = "cpu", base_model: str = None)
         )
         tokenizer = AutoTokenizer.from_pretrained(
             model_path,
-            trust_remote_code=True
+            trust_remote_code=trust_remote_code
         )
 
     if tokenizer.pad_token is None:
