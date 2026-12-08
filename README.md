@@ -1213,6 +1213,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Infer</summary>
+
+Set `INFER_API_KEY` and use `provider="infer"` with a model ID from Infer's [model list](https://infer.flow7.org/models), for example `infer/gpt-6.2-sol:low-cost` (default), `infer/claude-opus-5-5:low-cost` or `infer/grok-4.7:official`. The suffix on each ID picks the route: `:low-cost`, `:balanced` and `:stable` are discounted routes, and `:official` is the lab's own API. Requests go to the OpenAI-compatible Base URL `https://infer.flow7.org/v1`; set `INFER_API_URL` to override it. Usage is prepaid and billed per token; keys are created on the [API keys page](https://infer.flow7.org/app#/keys). See the [docs](https://infer.flow7.org/docs).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="infer/gpt-6.2-sol:low-cost", provider="infer")
+print(response["response"])
+```
+
+</details>
 <details><summary>LLMTR</summary>
 
 Set `LLMTR_API_KEY` and use `provider="llmtr"` with a `vendor/model` ID from LLMTR's public model list (`GET https://llmtr.com/v1/models`), for example `qwen/qwen3.8-flash` (default), `qwen/qwen3.8-max` or `mistral/devstral-medium-latest`. Requests go to the OpenAI-compatible Base URL `https://llmtr.com/v1`; set `LLMTR_API_URL` to override it. Usage is prepaid; keys are created in the [LLMTR dashboard](https://llmtr.com/dashboard/keys).

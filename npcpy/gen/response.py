@@ -2778,6 +2778,13 @@ def get_litellm_response(
         if not api_key:
             raise ValueError("Impact Relay requires IMPACTRELAY_API_KEY or an explicit api_key.")
         provider = "openai"
+    elif provider == 'infer':
+        model = model or "infer/gpt-6.2-sol:low-cost"
+        api_url = api_url or os.environ.get("INFER_API_URL") or "https://infer.flow7.org/v1"
+        api_key = api_key or os.environ.get("INFER_API_KEY")
+        if not api_key:
+            raise ValueError("Infer requires INFER_API_KEY or an explicit api_key.")
+        provider = "openai"
 
     if attachments:
         for attachment in attachments:
