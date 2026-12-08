@@ -6219,7 +6219,7 @@ def get_ollama_tool_models():
         detected = []
         listing = ollama.list()
         for model in listing.get("models", []):
-            name = getattr(model, "model", None) or model.get("name") if isinstance(model, dict) else None
+            name = model.get("model") or model.get("name")
             if name:
                 detected.append(name)
         return jsonify({"models": detected, "error": None})
