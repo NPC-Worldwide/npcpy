@@ -2047,9 +2047,16 @@ class TestInferRouting:
         assert url == "https://other.test/v1"
         assert key == "arg-key"
 
-    @pytest.mark.parametrize("model", ["infer/gpt-6.2-sol:low-cost", "infer/claude-opus-5-5:low-cost"])
-    def test_request_keeps_model_id(self, monkeypatch, model):
-        """The request hits <base>/chat/completions with the key and the model ID unchanged."""
+    @pytest.mark.parametrize("entry, model, expected", [
+        ("llm", "infer/gpt-6.2-sol:low-cost", "infer/gpt-6.2-sol:low-cost"),
+        ("llm", "infer/claude-opus-5-5:low-cost", "infer/claude-opus-5-5:low-cost"),
+        ("litellm", None, "infer/gpt-6.2-sol:low-cost"),
+    ])
+    def test_request_keeps_model_id(self, monkeypatch, entry, model, expected):
+        """The request hits <base>/chat/completions with the key and the model ID unchanged.
+
+        An omitted model gets the Infer default through both entry points.
+        """
         import json
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         from threading import Thread
@@ -2081,10 +2088,14 @@ class TestInferRouting:
         try:
             monkeypatch.setenv("INFER_API_URL", f"http://127.0.0.1:{server.server_port}/v1")
             monkeypatch.setenv("INFER_API_KEY", "infer-test-key")
-            result = get_llm_response("Hello", model=model, provider="infer")
+            if entry == "llm":
+                result = get_llm_response("Hello", model=model, provider="infer")
+            else:
+                from npcpy.gen.response import get_litellm_response
+                result = get_litellm_response("Hello", model=model, provider="infer")
         finally:
             server.shutdown()
             server.server_close()
 
         assert result["response"] == "ok"
-        assert server.seen == [("/v1/chat/completions", "Bearer infer-test-key", model)]
+        assert server.seen == [("/v1/chat/completions", "Bearer infer-test-key", expected)]

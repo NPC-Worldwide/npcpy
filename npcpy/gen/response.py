@@ -1,7 +1,7 @@
 from typing import Any, Dict, List, Union
 from pydantic import BaseModel
 from npcpy.data.image import compress_image
-from npcpy.npc_sysenv import get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS
+from npcpy.npc_sysenv import get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS, INFER_DEFAULT_MODEL
 import base64
 import json
 import os
@@ -2546,6 +2546,8 @@ def get_litellm_response(
 ) -> Dict[str, Any]:
     if model is None and provider == "minimax":
         model = MINIMAX_MODELS[0]
+    if not model and provider == "infer":
+        model = INFER_DEFAULT_MODEL
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")
     result = {
@@ -2779,7 +2781,6 @@ def get_litellm_response(
             raise ValueError("Impact Relay requires IMPACTRELAY_API_KEY or an explicit api_key.")
         provider = "openai"
     elif provider == 'infer':
-        model = model or "infer/gpt-6.2-sol:low-cost"
         api_url = api_url or os.environ.get("INFER_API_URL") or "https://infer.flow7.org/v1"
         api_key = api_key or os.environ.get("INFER_API_KEY")
         if not api_key:
