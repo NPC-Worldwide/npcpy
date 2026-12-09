@@ -16,7 +16,7 @@ import json
 import requests
 ON_WINDOWS = platform.system() == "Windows"
 ON_MACOS = platform.system() == "Darwin"
-MINIMAX_MODELS = ("MiniMax-M3.1-Flash", "MiniMax-M3")
+MINIMAX_MODELS = ("MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3")
 _MINIMAX_LEGACY_MODELS = frozenset({"MiniMax-M2.7"})
 TRUSTEDROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4-flash"
 LLMTR_DEFAULT_MODEL = "qwen/qwen3.8-flash"

@@ -2944,24 +2944,25 @@ def get_litellm_response(
         api_params["tool_choice"] = tool_choice
     
     # Pass MiniMax reasoning fields through without LiteLLM's model-name heuristics.
-    minimax_direct = model in ("MiniMax-M3.1-Flash", "MiniMax-M3") and (
+    requires_adaptive_thinking = model in ("MiniMax-M3.1-Flash", "MiniMax-M4")
+    minimax_direct = (requires_adaptive_thinking or model == "MiniMax-M3") and (
         provider in ("openai", "anthropic") and api_url is not None
     )
     minimax_reasoning = {"thinking", "reasoning_effort", "output_config"}
     if minimax_direct:
-        if model == "MiniMax-M3.1-Flash":
+        if requires_adaptive_thinking:
             thinking = kwargs.get("thinking")
             if thinking is not None and thinking.get("type") != "adaptive":
-                raise ValueError("MiniMax-M3.1-Flash supports adaptive thinking only")
+                raise ValueError(f"{model} supports adaptive thinking only")
             effort = kwargs.get("output_config", {}).get("effort", kwargs.get("reasoning_effort"))
             if effort is not None and effort not in ("low", "medium", "high", "xhigh", "max"):
-                raise ValueError("MiniMax-M3.1-Flash effort must be low, medium, high, xhigh, or max")
+                raise ValueError(f"{model} effort must be low, medium, high, xhigh, or max")
         extra_body = {}
         if "thinking" in kwargs:
             extra_body["thinking"] = kwargs["thinking"]
-        effort = kwargs.get("reasoning_effort") if model == "MiniMax-M3.1-Flash" else None
+        effort = kwargs.get("reasoning_effort") if requires_adaptive_thinking else None
         if provider == "anthropic":
-            if model == "MiniMax-M3.1-Flash" and "output_config" in kwargs:
+            if requires_adaptive_thinking and "output_config" in kwargs:
                 extra_body["output_config"] = kwargs["output_config"]
             elif effort is not None:
                 extra_body["output_config"] = {"effort": effort}
@@ -2969,8 +2970,8 @@ def get_litellm_response(
             extra_body["reasoning_effort"] = effort
         if extra_body and provider == "anthropic":
             # LiteLLM validates Anthropic effort levels against its model catalog.
-            # Register only the verified direct Flash capabilities, preserving costs.
-            if model == "MiniMax-M3.1-Flash":
+            # Register only the verified direct model capabilities, preserving costs.
+            if requires_adaptive_thinking:
                 litellm.register_model({model: {
                     **litellm.model_cost.get(model, {}),
                     "litellm_provider": "anthropic", "mode": "chat",
