@@ -2778,6 +2778,13 @@ def get_litellm_response(
         if not api_key:
             raise ValueError("Impact Relay requires IMPACTRELAY_API_KEY or an explicit api_key.")
         provider = "openai"
+    elif provider == 'straitly':
+        model = model or "deepseek/deepseek-v4-1-flash-1017"
+        api_url = api_url or os.environ.get("STRAITLY_API_URL") or "https://api.straitly.ai/v1"
+        api_key = api_key or os.environ.get("STRAITLY_API_KEY")
+        if not api_key:
+            raise ValueError("Straitly requires STRAITLY_API_KEY or an explicit api_key.")
+        provider = "openai"
 
     if attachments:
         for attachment in attachments:

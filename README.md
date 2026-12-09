@@ -1297,6 +1297,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Straitly</summary>
+
+Set `STRAITLY_API_KEY` and use `provider="straitly"` with a model ID from Straitly's public model list (`GET https://api.straitly.ai/v1/models`, no key needed), for example `deepseek/deepseek-v4-1-flash-1017` (default), `claude-sonnet-5-5`, `gpt-6.1-sol` or `gemini-4-argon`. Requests go to the OpenAI-compatible Base URL `https://api.straitly.ai/v1`; set `STRAITLY_API_URL` to override it. Usage is billed per token; keys are created on the [API keys page](https://straitly.ai/app/keys). See the [docs](https://straitly.ai/docs/quickstart).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="deepseek/deepseek-v4-1-flash-1017", provider="straitly")
+print(response["response"])
+```
+
+</details>
 <details><summary>TeamoRouter</summary>
 
 Set `TEAMOROUTER_API_KEY` and use `provider="teamorouter"` with a model ID from TeamoRouter's model list (`GET https://api.teamorouter.com/v1/models` with your key), for example `glm-5.3`, `deepseek-v4-pro`, `kimi-k3.1-pro` or `claude-sonnet-5-5`. Requests go to the OpenAI-compatible Base URL `https://api.teamorouter.com/v1`; set `TEAMOROUTER_API_URL` to override it. Keys are created in the [TeamoRouter dashboard](https://teamorouter.com/dashboard?tab=api-keys).
