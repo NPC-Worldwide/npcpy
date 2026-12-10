@@ -143,6 +143,7 @@ def openai_image_gen(
     width: Optional[int] = None,
     n_images: int = 1,
     api_key: Optional[str] = None,
+    api_url: Optional[str] = None,
 ):
     """Generate or edit an image using the OpenAI API.
 
@@ -153,7 +154,12 @@ def openai_image_gen(
     """
     from openai import OpenAI
 
-    client = OpenAI(api_key=api_key) if api_key else OpenAI()
+    client_kwargs = {}
+    if api_key:
+        client_kwargs["api_key"] = api_key
+    if api_url:
+        client_kwargs["base_url"] = api_url
+    client = OpenAI(**client_kwargs)
 
     if height is None and width is None:
         size_str = "auto"
@@ -508,8 +514,8 @@ def generate_image(
             height=height,
             width=width,
             n_images=n_images,
-            api_key=api_key
-            
+            api_key=api_key,
+            api_url=api_url,
         )
         all_generated_pil_images.extend(images)
 
