@@ -48,6 +48,10 @@ class _BaseStreamParser:
 
 class _ClaudeStreamParser(_BaseStreamParser):
     """Parse claude --output-format stream-json."""
+    def __init__(self):
+        super().__init__()
+        self._result: Optional[str] = None
+
     def feed(self, line: str) -> None:
         if not line.strip():
             return
@@ -57,17 +61,30 @@ class _ClaudeStreamParser(_BaseStreamParser):
             self._text_parts.append(line)
             return
         t = obj.get("type")
-        if t == "text":
-            self._text_parts.append(obj.get("text", ""))
-        elif t == "system":
+        if t == "system":
             sid = obj.get("session_id")
             if sid:
                 self._session_id = sid
-        elif t == "usage":
+        elif t == "assistant" and not obj.get("parent_tool_use_id"):
+            for block in obj.get("message", {}).get("content", []):
+                if block.get("type") == "text":
+                    if self._text_parts:
+                        self._text_parts.append("\n")
+                    self._text_parts.append(block.get("text", ""))
+        elif t == "result":
+            self._result = obj.get("result")
+            self._cost = obj.get("total_cost_usd", 0.0)
+            usage = obj.get("usage", {})
             self._usage = {
-                "input_tokens": obj.get("input_tokens", 0),
-                "output_tokens": obj.get("output_tokens", 0),
+                "input_tokens": usage.get("input_tokens", 0),
+                "output_tokens": usage.get("output_tokens", 0),
             }
+
+    def finalize(self) -> _ParserResult:
+        result = super().finalize()
+        if self._result is not None:
+            result.text = self._result
+        return result
 
 
 class _OpencodeStreamParser(_BaseStreamParser):
@@ -79,13 +96,20 @@ class _OpencodeStreamParser(_BaseStreamParser):
             obj = json.loads(line)
         except json.JSONDecodeError:
             return
+        sid = obj.get("sessionID")
+        if sid:
+            self._session_id = sid
         t = obj.get("type")
-        if t == "text" or t == "content":
-            self._text_parts.append(obj.get("text", obj.get("content", "")))
-        elif t == "system":
-            sid = obj.get("session_id")
-            if sid:
-                self._session_id = sid
+        part = obj.get("part", {})
+        if t == "text":
+            self._text_parts.append(part.get("text", ""))
+        elif t == "step_finish":
+            tokens = part.get("tokens", {})
+            self._usage = {
+                "input_tokens": self._usage.get("input_tokens", 0) + tokens.get("input", 0),
+                "output_tokens": self._usage.get("output_tokens", 0) + tokens.get("output", 0),
+            }
+            self._cost += part.get("cost", 0.0)
 
 
 class _CodexStreamParser(_BaseStreamParser):
@@ -98,16 +122,21 @@ class _CodexStreamParser(_BaseStreamParser):
         except json.JSONDecodeError:
             return
         t = obj.get("type")
-        if t == "text":
-            self._text_parts.append(obj.get("text", ""))
+        if t == "item.completed":
+            item = obj.get("item", {})
+            if item.get("type") == "agent_message":
+                if self._text_parts:
+                    self._text_parts.append("\n")
+                self._text_parts.append(item.get("text", ""))
         elif t in ("thread.started", "thread.resumed"):
-            tid = obj.get("thread_id") or obj.get("id")
+            tid = obj.get("thread_id")
             if tid:
                 self._session_id = tid
-        elif t == "usage":
+        elif t == "turn.completed":
+            usage = obj.get("usage", {})
             self._usage = {
-                "input_tokens": obj.get("input_tokens", 0),
-                "output_tokens": obj.get("output_tokens", 0),
+                "input_tokens": usage.get("input_tokens", 0),
+                "output_tokens": usage.get("output_tokens", 0),
             }
 
 
