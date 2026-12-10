@@ -757,6 +757,9 @@ def get_ollama_response(
         if "usage" in result:
             response_for_processing["usage"] = result["usage"]
 
+        # process_tool_calls appends this turn to the same list.
+        history_length = len(messages)
+
         processed_result = process_tool_calls(response_for_processing,
                                               tool_map, model,
                                               'ollama',
@@ -768,7 +771,7 @@ def get_ollama_response(
         clean_messages = []
         tool_results_summary = []
 
-        for msg in processed_result["messages"]:
+        for index, msg in enumerate(processed_result["messages"]):
             role = msg.get('role', '')
             if role == 'assistant' and 'tool_calls' in msg:
                 continue
@@ -776,7 +779,11 @@ def get_ollama_response(
                 content = msg.get('content', '')
                 if len(content) > 2000:
                     content = content[:2000] + "... (truncated)"
-                tool_results_summary.append(content)
+                if index < history_length:
+                    # Results from earlier turns stay in place in the history.
+                    clean_messages.append({"role": "assistant", "content": content})
+                else:
+                    tool_results_summary.append(content)
             else:
                 clean_messages.append(msg)
 
@@ -3180,6 +3187,9 @@ def get_litellm_response(
     if has_tool_calls:
         result["tool_calls"] = resp.choices[0].message.tool_calls
 
+        # process_tool_calls appends this turn to the same list.
+        history_length = len(result["messages"])
+
         processed_result = process_tool_calls(result,
                                               tool_map,
                                               model,
@@ -3191,7 +3201,7 @@ def get_litellm_response(
         clean_messages = []
         tool_results_summary = []
 
-        for msg in processed_result["messages"]:
+        for index, msg in enumerate(processed_result["messages"]):
             role = msg.get('role', '')
             if role == 'assistant' and 'tool_calls' in msg:
                 continue
@@ -3199,7 +3209,11 @@ def get_litellm_response(
                 content = msg.get('content', '')
                 if len(content) > 2000:
                     content = content[:2000] + "... (truncated)"
-                tool_results_summary.append(content)
+                if index < history_length:
+                    # Results from earlier turns stay in place in the history.
+                    clean_messages.append({"role": "assistant", "content": content})
+                else:
+                    tool_results_summary.append(content)
             else:
                 clean_messages.append(msg)
 
