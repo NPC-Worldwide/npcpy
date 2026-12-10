@@ -16,7 +16,7 @@ import json
 import requests
 ON_WINDOWS = platform.system() == "Windows"
 ON_MACOS = platform.system() == "Darwin"
-MINIMAX_MODELS = ("MiniMax-M3.1-Flash", "MiniMax-M3")
+MINIMAX_MODELS = ("MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3")
 _MINIMAX_LEGACY_MODELS = frozenset({"MiniMax-M2.7"})
 TRUSTEDROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4-flash"
 LLMTR_DEFAULT_MODEL = "qwen/qwen3.8-flash"
@@ -24,6 +24,7 @@ MORSE_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 WORLDROUTER_DEFAULT_MODEL = "claude-opus-5-5:value-lite"
 IMPACTRELAY_DEFAULT_MODEL = "gpt-6.1-sol"
 STRAITLY_DEFAULT_MODEL = "deepseek/deepseek-v4-1-flash-1017"
+INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {

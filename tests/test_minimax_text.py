@@ -58,7 +58,7 @@ def requests_sent(monkeypatch):
 
 @pytest.mark.parametrize("host", ["api.minimax.io", "api.minimaxi.com"])
 @pytest.mark.parametrize("protocol", ["v1", "anthropic"])
-@pytest.mark.parametrize("model", [None, "MiniMax-M3", "MiniMax-M2.7", "saved-custom-model"])
+@pytest.mark.parametrize("model", [None, "MiniMax-M4", "MiniMax-M3", "MiniMax-M2.7", "saved-custom-model"])
 def test_direct_serialized_requests(requests_sent, monkeypatch, host, protocol, model):
     monkeypatch.setenv("MINIMAX_API_URL", f"https://{host}/{protocol}")
     result = get_llm_response("Hello", model=model, provider="minimax", max_tokens=32)
@@ -74,9 +74,10 @@ def test_direct_serialized_requests(requests_sent, monkeypatch, host, protocol, 
 
 @pytest.mark.parametrize("protocol", ["v1", "anthropic"])
 @pytest.mark.parametrize("effort", ["low", "medium", "high", "xhigh", "max"])
-def test_flash_reasoning_at_http_boundary(requests_sent, protocol, effort):
+@pytest.mark.parametrize("model", ["MiniMax-M3.1-Flash", "MiniMax-M4"])
+def test_adaptive_reasoning_at_http_boundary(requests_sent, protocol, effort, model):
     get_llm_response(
-        "Hello", provider="minimax", api_url=f"https://api.minimax.io/{protocol}",
+        "Hello", provider="minimax", model=model, api_url=f"https://api.minimax.io/{protocol}",
         thinking={"type": "adaptive"}, reasoning_effort=effort, max_tokens=32,
     )
     _, body = requests_sent.pop()
@@ -94,9 +95,10 @@ def test_flash_reasoning_at_http_boundary(requests_sent, protocol, effort):
     {"reasoning_effort": "none"},
     {"reasoning_effort": "minimal"},
 ])
-def test_flash_rejects_unsupported_reasoning(requests_sent, kwargs):
-    with pytest.raises(ValueError, match="MiniMax-M3.1-Flash"):
-        get_llm_response("Hello", provider="minimax", **kwargs)
+@pytest.mark.parametrize("model", ["MiniMax-M3.1-Flash", "MiniMax-M4"])
+def test_adaptive_models_reject_unsupported_reasoning(requests_sent, kwargs, model):
+    with pytest.raises(ValueError, match=model):
+        get_llm_response("Hello", provider="minimax", model=model, **kwargs)
     assert requests_sent == []
 
 
@@ -137,7 +139,7 @@ def test_saved_model_and_custom_endpoint(requests_sent):
     assert requests_sent[-1][1]["model"] == npc.model
 
 
-@pytest.mark.parametrize("model", ["MiniMax-M3.1-Flash", "MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.5", "MiniMax-Text-01"])
+@pytest.mark.parametrize("model", ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.5", "MiniMax-Text-01"])
 def test_model_only_inference(requests_sent, model):
     get_llm_response("Hello", model=model)
     assert requests_sent[-1][0] == "https://api.minimax.io/v1/chat/completions"
@@ -186,7 +188,7 @@ def test_real_pinned_catalog(monkeypatch, tmp_path):
     monkeypatch.setattr(npc_sysenv.requests, "get", lambda *args, **kwargs: (_ for _ in ()).throw(OSError()))
     models = npc_sysenv.get_locally_available_models(str(tmp_path))
     direct = [model for model, provider in models.items() if provider == "minimax"]
-    assert direct[:2] == ["MiniMax-M3.1-Flash", "MiniMax-M3"]
+    assert direct[:3] == ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"]
     assert not any(model.startswith(("MiniMax-M2", "MiniMax-Text")) for model in direct)
     assert models["minimax/minimax-m3.1-flash:free"] == "openrouter"
     assert models["minimax/minimax-m3"] == "openrouter"
@@ -214,7 +216,7 @@ def test_catalog_filters_upstream_legacy_models(monkeypatch, tmp_path):
     monkeypatch.setattr(npc_sysenv.requests, "get", lambda *args, **kwargs: (_ for _ in ()).throw(OSError()))
     models = npc_sysenv.get_locally_available_models(str(tmp_path))
     assert [model for model, provider in models.items() if provider == "minimax"] == [
-        "MiniMax-M3.1-Flash", "MiniMax-M3", "speech-02-turbo",
+        "MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3", "speech-02-turbo",
     ]
     assert models["MiniMaxAI/MiniMax-M3"] == "together"
     assert "MiniMaxAI/MiniMax-M2.7" not in models

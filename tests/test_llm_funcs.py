@@ -1995,6 +1995,15 @@ class TestStraitlyRouting:
         m, p, url, key = resolve_model_provider(provider="straitly")
         assert (m, p) == ("deepseek/deepseek-v4-1-flash-1017", "straitly")
         assert url == "https://api.straitly.ai/v1"
+class TestInferRouting:
+    """Test Infer provider resolution and request routing."""
+
+    def test_resolve_default_model_when_omitted(self, monkeypatch):
+        monkeypatch.delenv("INFER_API_URL", raising=False)
+        monkeypatch.setenv("INFER_API_KEY", "test-key")
+        m, p, url, key = resolve_model_provider(provider="infer")
+        assert (m, p) == ("infer/gpt-6.2-sol:low-cost", "infer")
+        assert url == "https://infer.flow7.org/v1"
         assert key == "test-key"
 
     def test_missing_key_does_not_fall_back_to_openai_credentials(self, monkeypatch):
@@ -2020,6 +2029,41 @@ class TestStraitlyRouting:
         monkeypatch.setenv("STRAITLY_API_KEY", "env-key")
         _, p, url, key = resolve_model_provider(model="deepseek/deepseek-v4-1-flash-1017", provider="straitly")
         assert p == "straitly"
+        monkeypatch.delenv("INFER_API_KEY", raising=False)
+        monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-sent")
+        calls = []
+        monkeypatch.setattr(response_module, "completion", lambda **kwargs: calls.append(kwargs))
+        with pytest.raises(ValueError, match="INFER_API_KEY"):
+            get_llm_response("Hello", model="infer/gpt-6.2-sol:low-cost", provider="infer")
+        assert calls == []
+
+    @pytest.mark.parametrize("env_key, arg_key", [("", None), (None, "")])
+    def test_blank_key_does_not_fall_back_to_openai_credentials(self, monkeypatch, env_key, arg_key):
+        from npcpy.gen import response as response_module
+        if env_key is None:
+            monkeypatch.delenv("INFER_API_KEY", raising=False)
+        else:
+            monkeypatch.setenv("INFER_API_KEY", env_key)
+        monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-sent")
+        calls = []
+        monkeypatch.setattr(response_module, "completion", lambda **kwargs: calls.append(kwargs))
+        with pytest.raises(ValueError, match="INFER_API_KEY"):
+            get_llm_response("Hello", model="infer/gpt-6.2-sol:low-cost", provider="infer", api_key=arg_key)
+        assert calls == []
+
+    def test_resolve_defaults(self, monkeypatch):
+        monkeypatch.delenv("INFER_API_URL", raising=False)
+        monkeypatch.setenv("INFER_API_KEY", "test-key")
+        m, p, url, key = resolve_model_provider(model="infer/gpt-6.2-sol:low-cost", provider="infer")
+        assert (m, p) == ("infer/gpt-6.2-sol:low-cost", "infer")
+        assert url == "https://infer.flow7.org/v1"
+        assert key == "test-key"
+
+    def test_resolve_env_url_override(self, monkeypatch):
+        monkeypatch.setenv("INFER_API_URL", "https://example.test/v1")
+        monkeypatch.setenv("INFER_API_KEY", "env-key")
+        _, p, url, key = resolve_model_provider(model="infer/gpt-6.2-sol:low-cost", provider="infer")
+        assert p == "infer"
         assert url == "https://example.test/v1"
         assert key == "env-key"
 
@@ -2028,6 +2072,10 @@ class TestStraitlyRouting:
         monkeypatch.setenv("STRAITLY_API_KEY", "env-key")
         _, _, url, key = resolve_model_provider(
             model="deepseek/deepseek-v4-1-flash-1017", provider="straitly",
+        monkeypatch.setenv("INFER_API_URL", "https://example.test/v1")
+        monkeypatch.setenv("INFER_API_KEY", "env-key")
+        _, _, url, key = resolve_model_provider(
+            model="infer/gpt-6.2-sol:low-cost", provider="infer",
             api_url="https://other.test/v1", api_key="arg-key",
         )
         assert url == "https://other.test/v1"
@@ -2036,6 +2084,16 @@ class TestStraitlyRouting:
     @pytest.mark.parametrize("model", ["deepseek/deepseek-v4-1-flash-1017", "claude-sonnet-5-5", "gpt-6.1-sol"])
     def test_request_keeps_model_id(self, monkeypatch, model):
         """The request hits <base>/chat/completions with the key and the model ID unchanged."""
+    @pytest.mark.parametrize("entry, model, expected", [
+        ("llm", "infer/gpt-6.2-sol:low-cost", "infer/gpt-6.2-sol:low-cost"),
+        ("llm", "infer/claude-opus-5-5:low-cost", "infer/claude-opus-5-5:low-cost"),
+        ("litellm", None, "infer/gpt-6.2-sol:low-cost"),
+    ])
+    def test_request_keeps_model_id(self, monkeypatch, entry, model, expected):
+        """The request hits <base>/chat/completions with the key and the model ID unchanged.
+
+        An omitted model gets the Infer default through both entry points.
+        """
         import json
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         from threading import Thread
@@ -2068,9 +2126,17 @@ class TestStraitlyRouting:
             monkeypatch.setenv("STRAITLY_API_URL", f"http://127.0.0.1:{server.server_port}/v1")
             monkeypatch.setenv("STRAITLY_API_KEY", "st-test-key")
             result = get_llm_response("Hello", model=model, provider="straitly")
+            monkeypatch.setenv("INFER_API_URL", f"http://127.0.0.1:{server.server_port}/v1")
+            monkeypatch.setenv("INFER_API_KEY", "infer-test-key")
+            if entry == "llm":
+                result = get_llm_response("Hello", model=model, provider="infer")
+            else:
+                from npcpy.gen.response import get_litellm_response
+                result = get_litellm_response("Hello", model=model, provider="infer")
         finally:
             server.shutdown()
             server.server_close()
 
         assert result["response"] == "ok"
         assert server.seen == [("/v1/chat/completions", "Bearer st-test-key", model)]
+        assert server.seen == [("/v1/chat/completions", "Bearer infer-test-key", expected)]

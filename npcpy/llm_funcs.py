@@ -23,6 +23,7 @@ from npcpy.npc_sysenv import (
     WORLDROUTER_DEFAULT_MODEL,
     IMPACTRELAY_DEFAULT_MODEL,
     STRAITLY_DEFAULT_MODEL,
+    INFER_DEFAULT_MODEL,
 )
 
 from npcpy.gen.response import get_litellm_response
@@ -285,6 +286,11 @@ def resolve_model_provider(
             m = STRAITLY_DEFAULT_MODEL
         a_url = a_url or os.environ.get("STRAITLY_API_URL") or "https://api.straitly.ai/v1"
         a_key = a_key or os.environ.get("STRAITLY_API_KEY")
+    if p == "infer":
+        if m is None:
+            m = INFER_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("INFER_API_URL") or "https://infer.flow7.org/v1"
+        a_key = a_key or os.environ.get("INFER_API_KEY")
     return m, p, a_url, a_key
 
 
