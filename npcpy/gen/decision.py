@@ -485,6 +485,20 @@ def get_litellm_decision(
     return _parse_systemone_response(raw)
 
 
+def _ollama_base_url(url: str) -> str:
+    """Make an Ollama address usable by ``requests``.
+
+    ``OLLAMA_HOST`` is commonly written without a scheme (``127.0.0.1:11434``).
+    Those values are normalized like the System One client does; URLs that
+    already carry a scheme are kept as given.
+    """
+    if "://" in url:
+        return url.rstrip("/")
+    from npcpy.gen.systemone import _normalize_base_url
+
+    return _normalize_base_url(url)
+
+
 def get_ollama_decision(
     prompt: Union[str, Dict[str, Any], List[Any]],
     model: str,
@@ -512,12 +526,12 @@ def get_ollama_decision(
         or os.environ.get("NPCPY_SYSTEM1_OLLAMA_MODEL")
         or _SYSTEMONE_DEFAULT_MODEL
     )
-    base_url = (
+    base_url = _ollama_base_url(
         api_url
         or os.environ.get("NPCPY_OLLAMA_BASE_URL")
         or os.environ.get("OLLAMA_HOST")
         or "http://localhost:11434"
-    ).rstrip("/")
+    )
     instructions = instructions or "Choose the best answer."
 
     payload = _build_systemone_payload(
@@ -1010,7 +1024,9 @@ def list_decision_models(
         logger.debug("LiteLLM decision catalog unavailable: %s", e)
 
     if include_ollama:
-        base = (ollama_api_url or os.environ.get("OLLAMA_HOST") or "http://localhost:11434").rstrip("/")
+        base = _ollama_base_url(
+            ollama_api_url or os.environ.get("OLLAMA_HOST") or "http://localhost:11434"
+        )
         installed: List[str] = []
         if HAS_OLLAMA and hasattr(ollama, "list"):
             try:
