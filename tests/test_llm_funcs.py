@@ -1986,6 +1986,15 @@ class TestImpactRelayRouting:
         assert server.seen == [("/v1/chat/completions", "Bearer ir-test-key", model)]
 
 
+class TestStraitlyRouting:
+    """Test Straitly provider resolution and request routing."""
+
+    def test_resolve_default_model_when_omitted(self, monkeypatch):
+        monkeypatch.delenv("STRAITLY_API_URL", raising=False)
+        monkeypatch.setenv("STRAITLY_API_KEY", "test-key")
+        m, p, url, key = resolve_model_provider(provider="straitly")
+        assert (m, p) == ("deepseek/deepseek-v4-1-flash-1017", "straitly")
+        assert url == "https://api.straitly.ai/v1"
 class TestInferRouting:
     """Test Infer provider resolution and request routing."""
 
@@ -1999,6 +2008,27 @@ class TestInferRouting:
 
     def test_missing_key_does_not_fall_back_to_openai_credentials(self, monkeypatch):
         from npcpy.gen import response as response_module
+        monkeypatch.delenv("STRAITLY_API_KEY", raising=False)
+        monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-sent")
+        calls = []
+        monkeypatch.setattr(response_module, "completion", lambda **kwargs: calls.append(kwargs))
+        with pytest.raises(ValueError, match="STRAITLY_API_KEY"):
+            get_llm_response("Hello", model="deepseek/deepseek-v4-1-flash-1017", provider="straitly")
+        assert calls == []
+
+    def test_resolve_defaults(self, monkeypatch):
+        monkeypatch.delenv("STRAITLY_API_URL", raising=False)
+        monkeypatch.setenv("STRAITLY_API_KEY", "test-key")
+        m, p, url, key = resolve_model_provider(model="deepseek/deepseek-v4-1-flash-1017", provider="straitly")
+        assert (m, p) == ("deepseek/deepseek-v4-1-flash-1017", "straitly")
+        assert url == "https://api.straitly.ai/v1"
+        assert key == "test-key"
+
+    def test_resolve_env_url_override(self, monkeypatch):
+        monkeypatch.setenv("STRAITLY_API_URL", "https://example.test/v1")
+        monkeypatch.setenv("STRAITLY_API_KEY", "env-key")
+        _, p, url, key = resolve_model_provider(model="deepseek/deepseek-v4-1-flash-1017", provider="straitly")
+        assert p == "straitly"
         monkeypatch.delenv("INFER_API_KEY", raising=False)
         monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-sent")
         calls = []
@@ -2038,6 +2068,10 @@ class TestInferRouting:
         assert key == "env-key"
 
     def test_explicit_arguments_win(self, monkeypatch):
+        monkeypatch.setenv("STRAITLY_API_URL", "https://example.test/v1")
+        monkeypatch.setenv("STRAITLY_API_KEY", "env-key")
+        _, _, url, key = resolve_model_provider(
+            model="deepseek/deepseek-v4-1-flash-1017", provider="straitly",
         monkeypatch.setenv("INFER_API_URL", "https://example.test/v1")
         monkeypatch.setenv("INFER_API_KEY", "env-key")
         _, _, url, key = resolve_model_provider(
@@ -2047,6 +2081,9 @@ class TestInferRouting:
         assert url == "https://other.test/v1"
         assert key == "arg-key"
 
+    @pytest.mark.parametrize("model", ["deepseek/deepseek-v4-1-flash-1017", "claude-sonnet-5-5", "gpt-6.1-sol"])
+    def test_request_keeps_model_id(self, monkeypatch, model):
+        """The request hits <base>/chat/completions with the key and the model ID unchanged."""
     @pytest.mark.parametrize("entry, model, expected", [
         ("llm", "infer/gpt-6.2-sol:low-cost", "infer/gpt-6.2-sol:low-cost"),
         ("llm", "infer/claude-opus-5-5:low-cost", "infer/claude-opus-5-5:low-cost"),
@@ -2086,6 +2123,9 @@ class TestInferRouting:
         server.seen = []
         Thread(target=server.serve_forever, daemon=True).start()
         try:
+            monkeypatch.setenv("STRAITLY_API_URL", f"http://127.0.0.1:{server.server_port}/v1")
+            monkeypatch.setenv("STRAITLY_API_KEY", "st-test-key")
+            result = get_llm_response("Hello", model=model, provider="straitly")
             monkeypatch.setenv("INFER_API_URL", f"http://127.0.0.1:{server.server_port}/v1")
             monkeypatch.setenv("INFER_API_KEY", "infer-test-key")
             if entry == "llm":
@@ -2098,4 +2138,5 @@ class TestInferRouting:
             server.server_close()
 
         assert result["response"] == "ok"
+        assert server.seen == [("/v1/chat/completions", "Bearer st-test-key", model)]
         assert server.seen == [("/v1/chat/completions", "Bearer infer-test-key", expected)]

@@ -22,6 +22,7 @@ from npcpy.npc_sysenv import (
     MORSE_DEFAULT_MODEL,
     WORLDROUTER_DEFAULT_MODEL,
     IMPACTRELAY_DEFAULT_MODEL,
+    STRAITLY_DEFAULT_MODEL,
     INFER_DEFAULT_MODEL,
 )
 
@@ -280,6 +281,11 @@ def resolve_model_provider(
             m = IMPACTRELAY_DEFAULT_MODEL
         a_url = a_url or os.environ.get("IMPACTRELAY_API_URL") or "https://api.impact-relay.com/v1"
         a_key = a_key or os.environ.get("IMPACTRELAY_API_KEY")
+    if p == "straitly":
+        if m is None:
+            m = STRAITLY_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("STRAITLY_API_URL") or "https://api.straitly.ai/v1"
+        a_key = a_key or os.environ.get("STRAITLY_API_KEY")
     if p == "infer":
         if m is None:
             m = INFER_DEFAULT_MODEL
