@@ -777,6 +777,21 @@ def test_search_web_exa_provider_formats_citations():
     assert link_str.strip() == "https://www.python.org/"
 
 
+def test_search_web_exa_requests_num_results(monkeypatch):
+    """provider='exa' asks the API for num_results, not just slices its default 10 (mocked)"""
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    client = MagicMock()
+    client.search_and_contents.return_value = SimpleNamespace(results=[])
+    monkeypatch.setitem(sys.modules, "exa_py", SimpleNamespace(Exa=lambda key: client))
+
+    search_web("python", num_results=20, provider="exa", api_key="k")
+
+    assert client.search_and_contents.call_args.kwargs["num_results"] == 20
+
+
 def test_execute_search_command_default_provider():
     """execute_search_command works with the default provider (mocked)"""
     from unittest.mock import patch

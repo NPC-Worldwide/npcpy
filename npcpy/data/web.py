@@ -29,6 +29,7 @@ def search_exa(query:str,
     results = exa.search_and_contents(
         query,
         type=search_type,
+        num_results=top_k,
         text=True
     )
     return results.results[0:top_k]
