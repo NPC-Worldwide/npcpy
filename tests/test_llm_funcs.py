@@ -1984,3 +1984,118 @@ class TestImpactRelayRouting:
 
         assert result["response"] == "ok"
         assert server.seen == [("/v1/chat/completions", "Bearer ir-test-key", model)]
+
+
+class TestInferRouting:
+    """Test Infer provider resolution and request routing."""
+
+    def test_resolve_default_model_when_omitted(self, monkeypatch):
+        monkeypatch.delenv("INFER_API_URL", raising=False)
+        monkeypatch.setenv("INFER_API_KEY", "test-key")
+        m, p, url, key = resolve_model_provider(provider="infer")
+        assert (m, p) == ("infer/gpt-6.2-sol:low-cost", "infer")
+        assert url == "https://infer.flow7.org/v1"
+        assert key == "test-key"
+
+    def test_missing_key_does_not_fall_back_to_openai_credentials(self, monkeypatch):
+        from npcpy.gen import response as response_module
+        monkeypatch.delenv("INFER_API_KEY", raising=False)
+        monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-sent")
+        calls = []
+        monkeypatch.setattr(response_module, "completion", lambda **kwargs: calls.append(kwargs))
+        with pytest.raises(ValueError, match="INFER_API_KEY"):
+            get_llm_response("Hello", model="infer/gpt-6.2-sol:low-cost", provider="infer")
+        assert calls == []
+
+    @pytest.mark.parametrize("env_key, arg_key", [("", None), (None, "")])
+    def test_blank_key_does_not_fall_back_to_openai_credentials(self, monkeypatch, env_key, arg_key):
+        from npcpy.gen import response as response_module
+        if env_key is None:
+            monkeypatch.delenv("INFER_API_KEY", raising=False)
+        else:
+            monkeypatch.setenv("INFER_API_KEY", env_key)
+        monkeypatch.setenv("OPENAI_API_KEY", "must-not-be-sent")
+        calls = []
+        monkeypatch.setattr(response_module, "completion", lambda **kwargs: calls.append(kwargs))
+        with pytest.raises(ValueError, match="INFER_API_KEY"):
+            get_llm_response("Hello", model="infer/gpt-6.2-sol:low-cost", provider="infer", api_key=arg_key)
+        assert calls == []
+
+    def test_resolve_defaults(self, monkeypatch):
+        monkeypatch.delenv("INFER_API_URL", raising=False)
+        monkeypatch.setenv("INFER_API_KEY", "test-key")
+        m, p, url, key = resolve_model_provider(model="infer/gpt-6.2-sol:low-cost", provider="infer")
+        assert (m, p) == ("infer/gpt-6.2-sol:low-cost", "infer")
+        assert url == "https://infer.flow7.org/v1"
+        assert key == "test-key"
+
+    def test_resolve_env_url_override(self, monkeypatch):
+        monkeypatch.setenv("INFER_API_URL", "https://example.test/v1")
+        monkeypatch.setenv("INFER_API_KEY", "env-key")
+        _, p, url, key = resolve_model_provider(model="infer/gpt-6.2-sol:low-cost", provider="infer")
+        assert p == "infer"
+        assert url == "https://example.test/v1"
+        assert key == "env-key"
+
+    def test_explicit_arguments_win(self, monkeypatch):
+        monkeypatch.setenv("INFER_API_URL", "https://example.test/v1")
+        monkeypatch.setenv("INFER_API_KEY", "env-key")
+        _, _, url, key = resolve_model_provider(
+            model="infer/gpt-6.2-sol:low-cost", provider="infer",
+            api_url="https://other.test/v1", api_key="arg-key",
+        )
+        assert url == "https://other.test/v1"
+        assert key == "arg-key"
+
+    @pytest.mark.parametrize("entry, model, expected", [
+        ("llm", "infer/gpt-6.2-sol:low-cost", "infer/gpt-6.2-sol:low-cost"),
+        ("llm", "infer/claude-opus-5-5:low-cost", "infer/claude-opus-5-5:low-cost"),
+        ("litellm", None, "infer/gpt-6.2-sol:low-cost"),
+    ])
+    def test_request_keeps_model_id(self, monkeypatch, entry, model, expected):
+        """The request hits <base>/chat/completions with the key and the model ID unchanged.
+
+        An omitted model gets the Infer default through both entry points.
+        """
+        import json
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+                self.server.seen.append((self.path, self.headers.get("Authorization"), body.get("model")))
+                data = json.dumps({
+                    "id": "chatcmpl-local",
+                    "object": "chat.completion",
+                    "created": 0,
+                    "model": body.get("model"),
+                    "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                }).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.seen = []
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            monkeypatch.setenv("INFER_API_URL", f"http://127.0.0.1:{server.server_port}/v1")
+            monkeypatch.setenv("INFER_API_KEY", "infer-test-key")
+            if entry == "llm":
+                result = get_llm_response("Hello", model=model, provider="infer")
+            else:
+                from npcpy.gen.response import get_litellm_response
+                result = get_litellm_response("Hello", model=model, provider="infer")
+        finally:
+            server.shutdown()
+            server.server_close()
+
+        assert result["response"] == "ok"
+        assert server.seen == [("/v1/chat/completions", "Bearer infer-test-key", expected)]
