@@ -378,6 +378,21 @@ mcp_servers:
 
 Reserved keys (`name`, `context`, `forenpc`, `model`, `provider`, `api_url`, `databases`, `mcp_servers`, `file_patterns`, `env`) are handled specially. All other keys are merged directly into `shared_context`.
 
+#### Remote MCP servers: Floo example
+
+A dict with `url`, `transport`, and `headers` instead of `command` connects to a remote MCP server. Floo is a remote Streamable HTTP server, so a whole team can use it from `team.ctx`:
+
+```yaml
+mcp_servers:
+  - name: floo
+    url: https://api.getfloo.com/mcp
+    transport: streamable-http
+    headers:
+      Authorization: "Bearer $FLOO_KEY"
+```
+
+Floo - build and run production web apps with your agent: hosting, Postgres, auth, scheduled jobs and storage, managed through MCP. Set `FLOO_KEY` to your Floo API key (OAuth is also supported by the server) and its tools (list_orgs, list_apps, create_app, plan_deploy, list_deploys, get_logs, set_env_var, and more) become available to every NPC on the team. See `examples/floo_mcp_example.py` for the same server attached to a single agent in Python, and https://getfloo.com/docs/guides/mcp for the Floo MCP docs.
+
 ### npc_team/ Directory Structure
 
 ```
