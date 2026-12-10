@@ -198,6 +198,35 @@ class TestMCPClientNPC:
         monkeypatch.setattr(serve, "ClientSession", FakeClientSession)
         return calls
 
+    @pytest.mark.parametrize("cursor_field", ["nextCursor", "next_cursor"])
+    def test_connect_registers_tools_from_every_page(
+        self, remote_mcp_fakes, monkeypatch, cursor_field
+    ):
+        from npcpy import serve
+
+        def page(name, cursor):
+            tool = types.SimpleNamespace(name=name, description=name, inputSchema=None)
+            return types.SimpleNamespace(tools=[tool], **{cursor_field: cursor})
+
+        async def list_tools(session, params=None):
+            if params is None:
+                return page("first", "page-2")
+            assert params.cursor == "page-2"
+            return page("second", None)
+
+        monkeypatch.setattr(serve.ClientSession, "list_tools", list_tools)
+        client = serve.MCPClientNPC(debug=False)
+
+        try:
+            assert client.connect_sync({"url": "https://example.test/mcp"})
+            assert list(client.tool_map) == ["first", "second"]
+            assert [t["function"]["name"] for t in client.available_tools_llm] == [
+                "first",
+                "second",
+            ]
+        finally:
+            client.disconnect_sync()
+
     @staticmethod
     async def _connect_and_close(client, server_spec):
         try:
