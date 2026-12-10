@@ -276,5 +276,68 @@ class TestTeamSyncStatus:
         finally:
             shutil.rmtree(temp_dir)
 
+class TestNodecodeProvider:
+    """Test Nodecode model registration and discovery in npc_sysenv."""
+
+    def test_lookup_provider_nodecode_chat_models(self):
+        from npcpy.npc_sysenv import NODECODE_DEFAULT_MODEL, lookup_provider
+
+        assert NODECODE_DEFAULT_MODEL == "nodecode-cyber-v1"
+        assert lookup_provider("nodecode-cyber-v1") == "nodecode"
+        assert lookup_provider("nodecode-decide-v1") == "nodecode"
+        assert lookup_provider("nodecode-image-v1") != "nodecode"
+
+    def test_fetch_nodecode_models_skips_non_chat_entries(self, monkeypatch):
+        from npcpy import npc_sysenv
+
+        class DummyResp:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {
+                    "object": "list",
+                    "data": [
+                        {"id": "nodecode-cyber-v1", "kind": "chat"},
+                        {"id": "nodecode-decide-v1", "kind": "chat"},
+                        {"id": "nodecode-image-v1", "kind": "image"},
+                    ],
+                }
+
+        seen = {}
+
+        def fake_get(url, headers=None, timeout=None):
+            seen["url"] = url
+            seen["headers"] = headers
+            return DummyResp()
+
+        monkeypatch.setattr(npc_sysenv.requests, "get", fake_get)
+        models = npc_sysenv.fetch_nodecode_models(
+            api_url="https://api.nodecode.ai/v1/",
+            api_key="sk-nc-test",
+        )
+        assert models == ["nodecode-cyber-v1", "nodecode-decide-v1"]
+        assert seen["url"] == "https://api.nodecode.ai/v1/models"
+        assert seen["headers"] == {"Authorization": "Bearer sk-nc-test"}
+
+    def test_get_locally_available_models_nodecode_fallback_and_airplane_mode(self, monkeypatch, tmp_path):
+        from npcpy import npc_sysenv
+
+        monkeypatch.setenv("NODECODE_API_KEY", "sk-nc-test")
+        monkeypatch.setattr(npc_sysenv, "check_internet_connection", lambda *a, **k: True)
+        monkeypatch.setattr(
+            npc_sysenv,
+            "fetch_nodecode_models",
+            lambda **kwargs: (_ for _ in ()).throw(OSError("offline")),
+        )
+
+        offline = npc_sysenv.get_locally_available_models(str(tmp_path), airplane_mode=True)
+        online = npc_sysenv.get_locally_available_models(str(tmp_path), airplane_mode=False)
+
+        assert "nodecode-cyber-v1" not in offline
+        assert online["nodecode-cyber-v1"] == "nodecode"
+        assert online["nodecode-decide-v1"] == "nodecode"
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

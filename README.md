@@ -1257,6 +1257,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Nodecode</summary>
+
+Set `NODECODE_API_KEY` (`sk-nc-` prefix) and use `provider="nodecode"` with a chat model ID from Nodecode's public model list (`GET https://api.nodecode.ai/v1/models`, no key needed), for example `nodecode-cyber-v1` (default, 1M context with tools, vision, and reasoning) or `nodecode-decide-v1`. Requests go to the OpenAI-compatible Base URL `https://api.nodecode.ai/v1`; set `NODECODE_API_URL` to override it. Nodecode is operated by Foresight Labs with pay-as-you-go billing and memory-only zero data retention. Keys are created on the [API keys page](https://nodecode.ai/account/keys); see the [Cyber v1 docs](https://nodecode.ai/docs/cyber).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="nodecode-cyber-v1", provider="nodecode")
+print(response["response"])
+```
+
+</details>
 <details><summary>Obscurify.ai</summary>
 
 Set `OBSCURIFY_API_KEY` and use `provider="obscurify"` with a model ID from the public model list (`GET https://obscurify.ai/v1/models`, no key needed), for example `deepseek/deepseek-v4-flash`, `moonshotai/kimi-k2-0905` or `z-ai/glm-5.3`. Requests go to the OpenAI-compatible base URL `https://obscurify.ai/v1`; set `OBSCURIFY_API_URL` to override it. Accounts are a random account number with no email; the key is under "Show API Key" on the [account page](https://obscurify.ai/account). See the [API docs](https://obscurify.ai/api-docs) or [obscurify.ai](https://obscurify.ai/?utm_source=npcpy).
