@@ -24,6 +24,7 @@ MORSE_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 WORLDROUTER_DEFAULT_MODEL = "claude-opus-5-5:value-lite"
 IMPACTRELAY_DEFAULT_MODEL = "gpt-6.1-sol"
 STRAITLY_DEFAULT_MODEL = "deepseek/deepseek-v4-1-flash-1017"
+ATLARA_DEFAULT_MODEL = "DeepSeek-V4.1-Flash"
 INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},

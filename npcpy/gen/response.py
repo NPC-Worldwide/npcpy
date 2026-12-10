@@ -2773,6 +2773,13 @@ def get_litellm_response(
         if not api_key:
             raise ValueError("WorldRouter requires WORLDROUTER_API_KEY or an explicit api_key.")
         provider = "openai"
+    elif provider == 'atlara':
+        model = model or "DeepSeek-V4.1-Flash"
+        api_url = api_url or os.environ.get("ATLARA_API_URL") or "https://api.atlara.ai/v1"
+        api_key = api_key or os.environ.get("ATLARA_API_KEY")
+        if not api_key:
+            raise ValueError("Atlara requires ATLARA_API_KEY or an explicit api_key.")
+        provider = "openai"
     elif provider == 'impactrelay':
         model = model or "gpt-6.1-sol"
         api_url = api_url or os.environ.get("IMPACTRELAY_API_URL") or "https://api.impact-relay.com/v1"

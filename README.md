@@ -1163,6 +1163,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Atlara</summary>
+
+Set `ATLARA_API_KEY` and use `provider="atlara"` with a model ID from Atlara's model list (`GET https://api.atlara.ai/v1/models` with your key), for example `DeepSeek-V4.1-Flash` (default), `sonnet-5.5`, `gpt-5.5` or `qwen/qwen3.8-27b`. Atlara is a local-first, OpenAI-compatible API: the Atlara desktop app runs open models on your own computer, and the Base URL `https://api.atlara.ai/v1` serves open and proprietary models in the cloud; set `ATLARA_API_URL` to override it. Keys are created in the [Atlara dashboard](https://cloud.atlara.ai). See the [API docs](https://cloud.atlara.ai/docs).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="DeepSeek-V4.1-Flash", provider="atlara")
+print(response["response"])
+```
+
+</details>
 <details><summary>Atlas Cloud</summary>
 
 Set `ATLASCLOUD_API_KEY` and use `provider="atlascloud"` with any model ID from the [Atlas Cloud model list](https://www.atlascloud.ai/models), for example `deepseek-ai/deepseek-v4-flash`, `zai-org/glm-5.2` or `moonshotai/kimi-k3`. Requests go to the OpenAI-compatible Base URL `https://api.atlascloud.ai/v1`; set `ATLASCLOUD_API_URL` to override it.
