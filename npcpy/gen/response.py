@@ -1082,6 +1082,26 @@ def _parse_mlx_tool_calls(text, tools=None):
     return [c for c in calls if c]
 
 
+# A base model named inside adapter_config.json is data, not a choice the caller
+# made: a shared or downloaded LoRA adapter can name any repo there, and npcpy
+# would fetch and run it. Only these namespaces are loaded unattended.
+TRUSTED_ADAPTER_BASE_PREFIXES = ("mlx-community/",)
+
+
+def _adapter_base_is_trusted(base_model_id: str) -> bool:
+    """True when an adapter's declared base may be loaded without an opt-in.
+
+    A local directory the caller already has on disk is fine; a Hub repo id is
+    only fine inside a trusted namespace.
+    """
+    if not base_model_id:
+        return False
+    candidate = str(base_model_id)
+    if os.path.isdir(os.path.expanduser(candidate)):
+        return True
+    return candidate.startswith(TRUSTED_ADAPTER_BASE_PREFIXES)
+
+
 def get_mlx_response(
     prompt: str = None,
     model: str = None,
@@ -1091,6 +1111,8 @@ def get_mlx_response(
     messages: List[Dict[str, str]] = None,
     stream: bool = False,
     auto_process_tool_calls: bool = False,
+    base_model: str = None,
+    allow_untrusted_adapter_base: bool = False,
     **kwargs,
 ) -> Dict[str, Any]:
     """Generate a response with a local MLX model, optionally with a trained
@@ -1100,6 +1122,11 @@ def get_mlx_response(
     An adapter dir must contain adapter_config.json with a "model" field naming
     the mlx-community base and "fine_tune_type": "lora" (the format written by
     npcpy.ft's MLX trainers).
+
+    The base model named in adapter_config.json comes from a file the adapter's
+    author wrote, so it is only loaded when it is a local path or a trusted
+    namespace. Pass base_model=<id> to name the base yourself, or
+    allow_untrusted_adapter_base=True to load whatever the adapter names.
     """
     result = {
         "response": None,
@@ -1127,13 +1154,42 @@ def get_mlx_response(
         try:
             with open(adapter_config_path, "r") as f:
                 adapter_config = json.load(f)
-            base_model_id = adapter_config.get("model") or adapter_config.get("base_model_name_or_path")
+            declared_base = (
+                adapter_config.get("model")
+                or adapter_config.get("base_model_name_or_path")
+            )
             if adapter_config.get("fine_tune_type") == "lora" or "lora_parameters" in adapter_config:
                 adapter_path = model_arg
         except Exception as e:
             return {"response": "", "messages": messages or [],
                     "error": f"Failed to read adapter config: {e}"}
-        if not base_model_id:
+        if base_model:
+            if declared_base and declared_base != base_model:
+                logger.warning(
+                    f"Adapter {adapter_path} names base model '{declared_base}'; "
+                    f"using the base you passed instead: '{base_model}'"
+                )
+            base_model_id = os.path.expanduser(str(base_model))
+        elif declared_base:
+            if not _adapter_base_is_trusted(declared_base) and not allow_untrusted_adapter_base:
+                return {"response": "", "messages": messages or [],
+                        "error": (
+                            f"Refusing to load base model '{declared_base}' named by "
+                            f"{adapter_config_path}: the adapter's config is not a "
+                            "trusted source for which model to run. Pass "
+                            "base_model='<model id>' to name the base yourself, or "
+                            "allow_untrusted_adapter_base=True if you trust this "
+                            "adapter."
+                        )}
+            # A local base named with "~" must reach the loader expanded, or
+            # mlx_lm treats it as a Hub repo id and the load fails.
+            expanded = os.path.expanduser(str(declared_base))
+            base_model_id = expanded if os.path.isdir(expanded) else declared_base
+            logger.warning(
+                f"Loading MLX base model '{declared_base}' named by the adapter "
+                f"config at {adapter_config_path}"
+            )
+        else:
             return {"response": "", "messages": messages or [],
                     "error": "adapter_config.json missing base model ('model'/'base_model_name_or_path')"}
 
