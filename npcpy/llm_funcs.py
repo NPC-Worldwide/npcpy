@@ -25,6 +25,7 @@ from npcpy.npc_sysenv import (
     STRAITLY_DEFAULT_MODEL,
     ATLARA_DEFAULT_MODEL,
     INFER_DEFAULT_MODEL,
+    NODECODE_DEFAULT_MODEL,
 )
 
 from npcpy.gen.response import get_litellm_response
@@ -297,6 +298,11 @@ def resolve_model_provider(
             m = INFER_DEFAULT_MODEL
         a_url = a_url or os.environ.get("INFER_API_URL") or "https://infer.flow7.org/v1"
         a_key = a_key or os.environ.get("INFER_API_KEY")
+    if p == "nodecode":
+        if m is None:
+            m = NODECODE_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("NODECODE_API_URL") or "https://api.nodecode.ai/v1"
+        a_key = a_key or os.environ.get("NODECODE_API_KEY")
     return m, p, a_url, a_key
 
 

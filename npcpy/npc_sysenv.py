@@ -26,6 +26,7 @@ IMPACTRELAY_DEFAULT_MODEL = "gpt-6.1-sol"
 STRAITLY_DEFAULT_MODEL = "deepseek/deepseek-v4-1-flash-1017"
 ATLARA_DEFAULT_MODEL = "DeepSeek-V4.1-Flash"
 INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
+NODECODE_DEFAULT_MODEL = "nodecode-cyber-v1"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -46,6 +47,10 @@ _PROVIDER_FALLBACK_MODELS = {
         "z-ai/glm-5.3",
         "moonshotai/kimi-k2.6",
         "qwen/qwen3-coder",
+    },
+    "nodecode": {
+        "nodecode-cyber-v1",
+        "nodecode-decide-v1",
     },
 }
 
@@ -145,6 +150,39 @@ def fetch_morse_models(
     seen = set()
     for entry in payload.get("data", []):
         if not isinstance(entry, dict):
+            continue
+        model_id = entry.get("id")
+        if not isinstance(model_id, str) or not model_id:
+            continue
+        if model_id not in seen:
+            seen.add(model_id)
+            models.append(model_id)
+    return models
+
+
+def fetch_nodecode_models(
+    api_url: str = None,
+    api_key: str = None,
+    timeout: float = 3.5,
+) -> List[str]:
+    """Fetch chat model IDs from Nodecode's /v1/models endpoint."""
+    base_url = (
+        api_url
+        or os.environ.get("NODECODE_API_URL")
+        or "https://api.nodecode.ai/v1"
+    ).rstrip("/")
+    key = api_key if api_key is not None else os.environ.get("NODECODE_API_KEY")
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
+    response.raise_for_status()
+    payload = response.json()
+    models = []
+    seen = set()
+    for entry in payload.get("data", []):
+        if not isinstance(entry, dict):
+            continue
+        kind = entry.get("kind")
+        if isinstance(kind, str) and kind and kind.lower() != "chat":
             continue
         model_id = entry.get("id")
         if not isinstance(model_id, str) or not model_id:
@@ -407,6 +445,21 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
                 morse_models = []
             for model_id in morse_models or sorted(_PROVIDER_FALLBACK_MODELS["morse"]):
                 available_models[model_id] = "morse"
+
+        nodecode_key = env_vars.get("NODECODE_API_KEY") or os.environ.get("NODECODE_API_KEY")
+        if nodecode_key:
+            nodecode_url = env_vars.get("NODECODE_API_URL") or os.environ.get("NODECODE_API_URL")
+            try:
+                nodecode_models = fetch_nodecode_models(
+                    api_url=nodecode_url,
+                    api_key=nodecode_key,
+                    timeout=timeout_seconds,
+                )
+            except Exception as e:
+                logging.info(f"Nodecode live model discovery failed, using defaults: {e}")
+                nodecode_models = []
+            for model_id in nodecode_models or sorted(_PROVIDER_FALLBACK_MODELS["nodecode"]):
+                available_models[model_id] = "nodecode"
     try:
         import ollama
         timeout_seconds = 5.0
@@ -1236,6 +1289,8 @@ def lookup_provider(model: str) -> str:
         return "orcarouter"
     if model.startswith("trustedrouter/") or model.startswith("nyte/"):
         return "trustedrouter"
+    if model.startswith("nodecode-") and "image" not in model.lower():
+        return "nodecode"
 
     if model.startswith("airllm-"):
         return "airllm"
