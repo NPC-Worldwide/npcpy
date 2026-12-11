@@ -108,3 +108,15 @@ def test_local_base_path_is_allowed(tmp_path):
         get_mlx_response(prompt="hi", model=adapter)
 
     assert load_calls[0]["args"][0] == str(local_base)
+
+
+def test_tilde_local_base_reaches_the_loader_expanded(tmp_path, monkeypatch):
+    modules, load_calls = _install_stub_mlx_lm()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "base-model").mkdir()
+    adapter = _write_adapter(tmp_path, "~/base-model")
+
+    with mock.patch.dict(sys.modules, modules):
+        get_mlx_response(prompt="hi", model=adapter)
+
+    assert load_calls[0]["args"][0] == str(tmp_path / "base-model")

@@ -1169,7 +1169,7 @@ def get_mlx_response(
                     f"Adapter {adapter_path} names base model '{declared_base}'; "
                     f"using the base you passed instead: '{base_model}'"
                 )
-            base_model_id = base_model
+            base_model_id = os.path.expanduser(str(base_model))
         elif declared_base:
             if not _adapter_base_is_trusted(declared_base) and not allow_untrusted_adapter_base:
                 return {"response": "", "messages": messages or [],
@@ -1181,7 +1181,10 @@ def get_mlx_response(
                             "allow_untrusted_adapter_base=True if you trust this "
                             "adapter."
                         )}
-            base_model_id = declared_base
+            # A local base named with "~" must reach the loader expanded, or
+            # mlx_lm treats it as a Hub repo id and the load fails.
+            expanded = os.path.expanduser(str(declared_base))
+            base_model_id = expanded if os.path.isdir(expanded) else declared_base
             logger.warning(
                 f"Loading MLX base model '{declared_base}' named by the adapter "
                 f"config at {adapter_config_path}"
