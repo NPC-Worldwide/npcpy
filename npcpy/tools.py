@@ -4,6 +4,7 @@ Tool utilities for automatic schema generation from Python functions.
 
 import inspect
 import json
+import types
 from typing import Any, Dict, List, Callable, Union, get_type_hints, get_origin, get_args
 
 from docstring_parser import parse as parse_docstring
@@ -11,7 +12,8 @@ from docstring_parser import parse as parse_docstring
 def python_type_to_json_schema(py_type: type) -> Dict[str, Any]:
     """Convert Python type hints to JSON schema types."""
     
-    if get_origin(py_type) is Union:
+    # typing.Union / Optional and the PEP 604 form (int | None) are the same type
+    if get_origin(py_type) in (Union, types.UnionType):
         args = get_args(py_type)
         
         if len(args) == 2 and type(None) in args:
