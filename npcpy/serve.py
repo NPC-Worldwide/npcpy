@@ -6345,12 +6345,18 @@ def openai_chat_completions():
                         temperature=temperature,
                         max_tokens=max_tokens,
                     )
+                    if isinstance(response, dict):
+                        response = response.get("response") or response.get("output") or ""
+                    if isinstance(response, str):
+                        response = [response]
                     for chunk in response:
                         if isinstance(chunk, str):
                             delta_content = chunk
                         elif hasattr(chunk, 'choices') and chunk.choices:
                             delta = chunk.choices[0].delta
                             delta_content = getattr(delta, 'content', '') or ''
+                        elif hasattr(chunk, 'message'):
+                            delta_content = getattr(chunk.message, 'content', '') or ''
                         else:
                             delta_content = str(chunk)
                         if delta_content:
