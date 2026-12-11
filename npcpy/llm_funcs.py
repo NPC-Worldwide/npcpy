@@ -23,6 +23,7 @@ from npcpy.npc_sysenv import (
     WORLDROUTER_DEFAULT_MODEL,
     IMPACTRELAY_DEFAULT_MODEL,
     STRAITLY_DEFAULT_MODEL,
+    ATLARA_DEFAULT_MODEL,
     INFER_DEFAULT_MODEL,
 )
 
@@ -276,6 +277,11 @@ def resolve_model_provider(
             m = WORLDROUTER_DEFAULT_MODEL
         a_url = a_url or os.environ.get("WORLDROUTER_API_URL") or "https://inference-api.worldrouter.ai/v1"
         a_key = a_key or os.environ.get("WORLDROUTER_API_KEY")
+    if p == "atlara":
+        if m is None:
+            m = ATLARA_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("ATLARA_API_URL") or "https://api.atlara.ai/v1"
+        a_key = a_key or os.environ.get("ATLARA_API_KEY")
     if p == "impactrelay":
         if m is None:
             m = IMPACTRELAY_DEFAULT_MODEL

@@ -197,6 +197,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `airllm` | `Qwen/Qwen2.5-7B-Instruct` | Layer-by-layer local inference |
 | `anthropic` | `claude-sonnet-4` | Requires `ANTHROPIC_API_KEY` |
 | `api-route` (alias `api_route`) | `gpt-6.1-sol` | [API Route](https://api-route.com) OpenAI-compatible gateway; requires `API_ROUTE_API_KEY`, optional `API_ROUTE_API_URL` override |
+| `atlara` | `DeepSeek-V4.1-Flash` | [Atlara](https://atlara.ai) local-first, OpenAI-compatible API for open and proprietary models (`GET https://api.atlara.ai/v1/models` lists them, with your key); requires `ATLARA_API_KEY`, optional `ATLARA_API_URL` override |
 | `atlascloud` | `deepseek-ai/deepseek-v4-flash` | [Atlas Cloud](https://www.atlascloud.ai) OpenAI-compatible gateway; requires `ATLASCLOUD_API_KEY` |
 | `cheapaimodel` | `deepseek-v4-1-flash` | [cheapaimodel](https://cheapaimodel.ai/?utm_source=npcpy) OpenAI-compatible API for open-weight models (DeepSeek, GLM, Kimi) and Grok, billed per token from a prepaid USD balance; requires `CHEAPAIMODEL_API_KEY`, optional `CHEAPAIMODEL_API_URL` override |
 | `cheaperinference` | `gpt-5.4-mini` | [Cheaper Inference](https://cheaperinference.com) OpenAI-compatible gateway; requires `CHEAPER_INFERENCE_API_KEY` |
