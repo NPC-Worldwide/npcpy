@@ -1,4 +1,5 @@
 import time
+import pytest
 from npcpy.data.web import search_web, search_perplexity
 
 
@@ -905,3 +906,17 @@ def test_webrouter_extract_not_installed(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "web_router", None)
     assert extract_webrouter("https://www.python.org/") == []
+
+
+@pytest.mark.parametrize("provider", ["brave", "serply", "keenable", "firecrawl", "sofya"])
+def test_search_http_error_is_reported(provider, capsys):
+    """A rejected request prints the status instead of looking like no results (mocked)"""
+    from unittest.mock import MagicMock, patch
+    from npcpy.data import web
+
+    response = MagicMock(status_code=401, text="invalid API key")
+    with patch("npcpy.data.web.requests.get", return_value=response), \
+         patch("npcpy.data.web.requests.post", return_value=response):
+        assert getattr(web, f"search_{provider}")("python", api_key="bad-key") == []
+
+    assert "search failed (401): invalid API key" in capsys.readouterr().out

@@ -126,6 +126,7 @@ def search_brave(query: str, num_results: int = 5, api_key: str = None):
                     'content': r.get('description', '')
                 })
             return results
+        print(f"Brave search failed ({response.status_code}): {response.text[:200]}")
     except Exception as e:
         print(f"Brave search failed: {e}")
     return []
@@ -155,6 +156,7 @@ def search_serply(query: str, num_results: int = 5, api_key: str = None):
                     'content': r.get('description', '')
                 })
             return results
+        print(f"Serply search failed ({response.status_code}): {response.text[:200]}")
     except Exception as e:
         print(f"Serply search failed: {e}")
     return []
@@ -227,6 +229,7 @@ def search_keenable(query: str, num_results: int = 5, api_key: str = None):
                     ),
                 })
             return results
+        print(f"Keenable search failed ({response.status_code}): {response.text[:200]}")
     except Exception as e:
         print(f"Keenable search failed: {e}")
     return []
@@ -256,6 +259,7 @@ def search_firecrawl(query: str, num_results: int = 5, api_key: str = None):
                     'content': r.get('description', '')
                 })
             return results
+        print(f"Firecrawl search failed ({response.status_code}): {response.text[:200]}")
     except Exception as e:
         print(f"Firecrawl search failed: {e}")
     return []
@@ -285,6 +289,7 @@ def search_sofya(query: str, num_results: int = 5, api_key: str = None):
                     'content': r.get('content', '')
                 })
             return results
+        print(f"Sofya search failed ({response.status_code}): {response.text[:200]}")
     except Exception as e:
         print(f"Sofya search failed: {e}")
     return []
