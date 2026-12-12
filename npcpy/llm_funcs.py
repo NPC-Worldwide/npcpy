@@ -28,7 +28,7 @@ from npcpy.npc_sysenv import (
     NODECODE_DEFAULT_MODEL,
 )
 
-from npcpy.gen.response import get_litellm_response
+from npcpy.gen.response import get_litellm_response, _strip_json_fence
 from npcpy.gen.decision import decision_request
 from npcpy.gen.image_gen import generate_image
 from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax
@@ -818,7 +818,7 @@ The format of the JSON object is:
 
     response_text = response.get("response", "{}")
     if isinstance(response_text, str):
-        response_text = response_text.replace("```json", "").replace("```", "").strip()
+        response_text = _strip_json_fence(response_text)
         try:
             input_values = json.loads(response_text)
         except json.JSONDecodeError as e:
