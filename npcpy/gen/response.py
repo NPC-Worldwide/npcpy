@@ -5,6 +5,7 @@ from npcpy.npc_sysenv import get_system_message, lookup_provider, render_markdow
 import base64
 import json
 import os
+import re
 import uuid
 import yaml
 import logging
@@ -349,6 +350,18 @@ def handle_streaming_json(api_params):
             except json.JSONDecodeError:
                 pass
 
+def _strip_json_fence(text):
+    """Remove the Markdown fence a model wraps around a JSON reply.
+
+    Only the outer ```json ... ``` pair is dropped; backticks inside the JSON
+    (a string value holding a code block) are left alone.
+    """
+    stripped = text.strip()
+    stripped = re.sub(r"^```(?:json)?[ \t]*\r?\n?", "", stripped)
+    stripped = re.sub(r"\r?\n?[ \t]*```$", "", stripped)
+    return stripped.strip()
+
+
 def _strip_reasoning(text):
     """Drop a leading <think>...</think> block emitted by reasoning models."""
     if "</think>" in text:
@@ -454,7 +467,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
        try:
            response_content = _strip_reasoning(response_content)
            if response_content.startswith("```json"):
-               response_content = response_content.replace("```json", "").replace("```", "").strip()
+               response_content = _strip_json_fence(response_content)
            parsed_response = json.loads(response_content)
            result["response"] = parsed_response
        except json.JSONDecodeError:
@@ -991,7 +1004,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
             try:
                 response_content = _strip_reasoning(response_content)
                 if response_content.startswith("```json"):
-                    response_content = response_content.replace("```json", "").replace("```", "").strip()
+                    response_content = _strip_json_fence(response_content)
                 parsed_response = json.loads(response_content)
                 result["response"] = parsed_response
             except json.JSONDecodeError:
@@ -1266,7 +1279,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
                 cleaned = response_content
                 cleaned = _strip_reasoning(cleaned)
                 if cleaned.startswith("```json"):
-                    cleaned = cleaned.replace("```json", "").replace("```", "").strip()
+                    cleaned = _strip_json_fence(cleaned)
                 try:
                     result["response"] = json.loads(cleaned)
                 except json.JSONDecodeError:
@@ -1623,7 +1636,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
         try:
             response_content = _strip_reasoning(response_content)
             if response_content.startswith("```json"):
-                response_content = response_content.replace("```json", "").replace("```", "").strip()
+                response_content = _strip_json_fence(response_content)
             parsed_response = json.loads(response_content)
             result["response"] = parsed_response
         except json.JSONDecodeError:
@@ -2503,7 +2516,7 @@ Do not include any additional markdown formatting or leading ```json tags in you
             cleaned = response_content
             cleaned = _strip_reasoning(cleaned)
             if cleaned.startswith("```json"):
-                cleaned = cleaned.replace("```json", "").replace("```", "").strip()
+                cleaned = _strip_json_fence(cleaned)
             parsed_response = json.loads(cleaned)
             result["response"] = parsed_response
         except json.JSONDecodeError:
