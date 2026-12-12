@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 import yaml
 
@@ -27,3 +29,41 @@ def test_agents_to_npc_preserves_frontmatter_and_directive(tmp_path, description
         "jinxes": ["search", "summarize"],
         "primary_directive": directive,
     }
+
+
+def test_jinx_to_skill_keeps_code_of_steps_with_the_same_file_name(tmp_path):
+    from npcpy.convert import jinx_to_skill, skill_to_jinx
+
+    jinx = tmp_path / "pipeline.jinx"
+    jinx.write_text(
+        yaml.safe_dump(
+            {
+                "jinx_name": "pipeline",
+                "description": "Two steps whose names slugify alike.",
+                "inputs": [],
+                "steps": [
+                    {"name": "run", "engine": "python", "code": "print('first')"},
+                    {"name": "run", "engine": "python", "code": "print('second')"},
+                    {"name": "a/b", "engine": "python", "code": "print('third')"},
+                    {"name": "a b", "engine": "python", "code": "print('fourth')"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    skill_md = jinx_to_skill(str(jinx), str(tmp_path / "skills"))
+    skill_dir = tmp_path / "skills" / "pipeline"
+
+    written = sorted(p.read_text(encoding="utf-8").strip() for p in skill_dir.glob("*.py"))
+    assert written == ["print('first')", "print('fourth')", "print('second')", "print('third')"]
+
+    rebuilt = yaml.safe_load(
+        Path(skill_to_jinx(skill_md, str(tmp_path / "back"))).read_text(encoding="utf-8")
+    )
+    assert [step["code"].strip() for step in rebuilt["steps"]] == [
+        "print('first')",
+        "print('second')",
+        "print('third')",
+        "print('fourth')",
+    ]

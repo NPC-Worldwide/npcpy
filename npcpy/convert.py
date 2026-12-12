@@ -97,6 +97,7 @@ def jinx_to_skill(jinx_path: str, out_dir: str) -> str:
     skill_dir = os.path.join(out_dir, name)
 
     step_files: List[Tuple[str, str]] = []
+    used_filenames = set()
     for i, step in enumerate(steps):
         if not isinstance(step, dict):
             continue
@@ -105,7 +106,14 @@ def jinx_to_skill(jinx_path: str, out_dir: str) -> str:
             continue
         code = (step.get('code') or '').rstrip() + '\n'
         step_name = step.get('name') or f'step_{i + 1}'
-        filename = f'{_slugify(step_name)}.py'
+        slug = _slugify(step_name)
+        filename = f'{slug}.py'
+        suffix = 2
+        while filename in used_filenames:
+            # Two steps can slugify to the same name; keep each step's code in its own file.
+            filename = f'{slug}_{suffix}.py'
+            suffix += 1
+        used_filenames.add(filename)
         _write(os.path.join(skill_dir, filename), code)
         step_files.append((step_name, filename))
 
