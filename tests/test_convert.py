@@ -67,3 +67,27 @@ def test_jinx_to_skill_keeps_code_of_steps_with_the_same_file_name(tmp_path):
         "print('third')",
         "print('fourth')",
     ]
+
+
+def test_jinx_to_skill_step_file_names_differ_beyond_letter_case(tmp_path):
+    from npcpy.convert import jinx_to_skill
+
+    jinx = tmp_path / "cased.jinx"
+    jinx.write_text(
+        yaml.safe_dump(
+            {
+                "jinx_name": "cased",
+                "steps": [
+                    {"name": "Run_2", "engine": "python", "code": "print(1)"},
+                    {"name": "run", "engine": "python", "code": "print(2)"},
+                    {"name": "run", "engine": "python", "code": "print(3)"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    jinx_to_skill(str(jinx), str(tmp_path / "skills"))
+    names = [p.name.lower() for p in (tmp_path / "skills" / "cased").glob("*.py")]
+
+    assert len(names) == len(set(names)) == 3

@@ -109,11 +109,12 @@ def jinx_to_skill(jinx_path: str, out_dir: str) -> str:
         slug = _slugify(step_name)
         filename = f'{slug}.py'
         suffix = 2
-        while filename in used_filenames:
+        # Compare case-insensitively: on a default macOS or Windows volume, Run.py and run.py are one file.
+        while filename.lower() in used_filenames:
             # Two steps can slugify to the same name; keep each step's code in its own file.
             filename = f'{slug}_{suffix}.py'
             suffix += 1
-        used_filenames.add(filename)
+        used_filenames.add(filename.lower())
         _write(os.path.join(skill_dir, filename), code)
         step_files.append((step_name, filename))
 
