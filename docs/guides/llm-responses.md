@@ -195,6 +195,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 |----------|--------------|-------|
 | `aigrow` | `claude-haiku-5.5` | [AIGROW](https://aigrow.gg/ai-api) prepaid OpenAI-compatible API for Claude, GPT, Gemini, Grok, Qwen and Kimi models under plain IDs (`GET https://aigrow.gg/v1/models`); requires `AIGROW_API_KEY`, optional `AIGROW_API_URL` override |
 | `airllm` | `Qwen/Qwen2.5-7B-Instruct` | Layer-by-layer local inference |
+| `airub` | `claude-sonnet-5-5` | [airub](https://airub.ru) OpenAI-compatible API gateway for GPT, Claude, Gemini, Grok and other models under plain IDs (`GET https://api.airub.ru/v1/models` with your key); requires `AIRUB_API_KEY`, optional `AIRUB_API_URL` override |
 | `anthropic` | `claude-sonnet-4` | Requires `ANTHROPIC_API_KEY` |
 | `api-route` (alias `api_route`) | `gpt-6.1-sol` | [API Route](https://api-route.com) OpenAI-compatible gateway; requires `API_ROUTE_API_KEY`, optional `API_ROUTE_API_URL` override |
 | `atlara` | `DeepSeek-V4.1-Flash` | [Atlara](https://atlara.ai) local-first, OpenAI-compatible API for open and proprietary models (`GET https://api.atlara.ai/v1/models` lists them, with your key); requires `ATLARA_API_KEY`, optional `ATLARA_API_URL` override |
