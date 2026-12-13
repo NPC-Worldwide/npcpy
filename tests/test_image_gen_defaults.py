@@ -105,6 +105,22 @@ def test_generate_image_ollama_without_dims_keeps_1024(monkeypatch):
     assert (calls[0]["height"], calls[0]["width"]) == (1024, 1024)
 
 
+@pytest.mark.parametrize(
+    "provider, backend",
+    [("diffusers", "generate_image_diffusers"), ("ollama", "ollama_image_gen")],
+)
+def test_generate_image_rejects_attachments_it_cannot_send(monkeypatch, provider, backend):
+    fake = Mock(return_value=[])
+    monkeypatch.setattr(image_gen, backend, fake)
+
+    with pytest.raises(ValueError, match=f"not supported with {provider} provider"):
+        image_gen.generate_image(
+            "make it blue", model="m", provider=provider, attachments=["in.png"]
+        )
+
+    fake.assert_not_called()
+
+
 def test_edit_image_openai_default_model_is_not_retired(sent_models, tmp_path):
     path = tmp_path / "in.png"
     Image.new("RGB", (4, 4)).save(path)
