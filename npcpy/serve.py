@@ -5811,6 +5811,7 @@ def stream():
             print(f"\nAn exception occurred during streaming for {current_stream_id}: {e}")
             traceback.print_exc()
             interrupted = True
+            yield f"data: {json.dumps({'type': 'tool_error', 'error': f'LLM call failed: {e}'})}\n\n"
         finally:
             print(f"\nStream {current_stream_id} finished. Interrupted: {interrupted}")
             print('\r' + ' ' * dot_count*2 + '\r', end="", flush=True)
