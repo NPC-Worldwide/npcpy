@@ -3417,7 +3417,10 @@ def process_tool_calls(response_dict, tool_map, model, provider, messages, strea
                 continue
 
         try:
-            arguments = json.loads(arguments_str) if isinstance(arguments_str, str) else arguments_str
+            if isinstance(arguments_str, str):
+                arguments = json.loads(arguments_str) if arguments_str.strip() else {}
+            else:
+                arguments = arguments_str
         except json.JSONDecodeError:
             arguments = {"raw_arguments": arguments_str}
         
