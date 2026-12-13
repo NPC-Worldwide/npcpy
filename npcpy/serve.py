@@ -912,6 +912,7 @@ def get_kg_concepts():
 @app.route('/api/kg/node', methods=['POST'])
 def add_kg_node():
     """Add a new concept or fact to the selected YAML stores."""
+    from npcpy.memory.knowledge_store import KnowledgeStore, _make_id, _utcnow
     try:
         data = request.get_json()
         node_id = data.get('id')
@@ -952,6 +953,7 @@ def add_kg_node():
 @app.route('/api/kg/node/<path:node_id>', methods=['PUT'])
 def update_kg_node(node_id):
     """Update a concept description across selected YAML stores."""
+    from npcpy.memory.knowledge_store import KnowledgeStore
     try:
         data = request.get_json()
         properties = data.get('properties', {})
@@ -974,6 +976,7 @@ def update_kg_node(node_id):
 @app.route('/api/kg/node/<path:node_id>', methods=['DELETE'])
 def delete_kg_node(node_id):
     """Delete a concept/fact and its links from selected YAML stores."""
+    from npcpy.memory.knowledge_store import KnowledgeStore
     try:
         data = request.get_json() or {}
         store_paths = data.get('storePaths', [])
@@ -997,6 +1000,7 @@ def delete_kg_node(node_id):
 @app.route('/api/kg/edge', methods=['POST'])
 def add_kg_edge():
     """Add a new edge/link to selected YAML stores."""
+    from npcpy.memory.knowledge_store import KnowledgeStore, _make_id, _utcnow
     try:
         data = request.get_json()
         source = data.get('source')
@@ -1027,6 +1031,7 @@ def add_kg_edge():
 @app.route('/api/kg/edge/<path:source_id>/<path:target_id>', methods=['DELETE'])
 def delete_kg_edge(source_id, target_id):
     """Delete an edge from selected YAML stores."""
+    from npcpy.memory.knowledge_store import KnowledgeStore
     try:
         data = request.get_json() or {}
         store_paths = data.get('storePaths', [])
@@ -1048,6 +1053,7 @@ def delete_kg_edge(source_id, target_id):
 @app.route('/api/kg/trigger', methods=['POST'])
 def trigger_kg_process():
     """Trigger a KG process (sleep or dream) on selected YAML stores."""
+    from npcpy.memory.knowledge_store import KnowledgeStore
     try:
         data = request.get_json() or {}
         process_type = data.get('process_type', 'sleep')
@@ -1080,6 +1086,7 @@ def trigger_kg_process():
 @app.route('/api/kg/ingest', methods=['POST'])
 def ingest_to_kg():
     """Ingest text content into selected YAML stores."""
+    from npcpy.memory.knowledge_store import KnowledgeStore
     try:
         data = request.get_json() or {}
         content_text = data.get('content', '')
@@ -1307,6 +1314,7 @@ Answer:"""
 @app.route('/api/kg/rollback', methods=['POST'])
 def rollback_kg():
     """Rollback selected YAML stores by clearing concepts and links (keeps memories)."""
+    from npcpy.memory.knowledge_store import KnowledgeStore
     try:
         data = request.get_json() or {}
         store_paths = data.get('storePaths', [])
