@@ -485,6 +485,9 @@ def generate_image(
     all_generated_pil_images = []
 
     if provider == "diffusers":
+        if attachments:
+            raise ValueError("Image editing not supported with diffusers provider")
+
         if custom_model_path and os.path.isdir(custom_model_path):
             print(f"🌋 Using custom Diffusers model from path: {custom_model_path}")
             model_to_use = custom_model_path
@@ -530,6 +533,9 @@ def generate_image(
         all_generated_pil_images.extend(images)
 
     elif provider == "ollama":
+        if attachments:
+            raise ValueError("Image editing not supported with ollama provider")
+
         images = ollama_image_gen(
             prompt=prompt,
             model=model,
