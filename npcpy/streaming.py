@@ -514,6 +514,7 @@ def create_chat_stream(config: StreamConfig,
     except Exception as e:
         print("Error during chat stream: {}".format(e))
         traceback.print_exc()
+        yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
 
     yield StreamEvent('message_stop', {})
 
