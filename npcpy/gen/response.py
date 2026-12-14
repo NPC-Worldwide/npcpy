@@ -2670,7 +2670,7 @@ def get_litellm_response(
             auto_process_tool_calls=auto_process_tool_calls,
             **kwargs
         )
-        print(f"🔧 LoRA response: {result.get('response', 'NO RESPONSE')[:200] if result.get('response') else 'EMPTY'}")
+        print(f"🔧 LoRA response: {str(result.get('response', 'NO RESPONSE'))[:200] if result.get('response') else 'EMPTY'}")
         if result.get('error'):
             print(f"🔧 LoRA error: {result.get('error')}")
         return result
