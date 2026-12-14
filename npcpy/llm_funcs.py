@@ -26,6 +26,7 @@ from npcpy.npc_sysenv import (
     ATLARA_DEFAULT_MODEL,
     INFER_DEFAULT_MODEL,
     NODECODE_DEFAULT_MODEL,
+    AIRUB_DEFAULT_MODEL,
 )
 
 from npcpy.gen.response import get_litellm_response
@@ -303,6 +304,11 @@ def resolve_model_provider(
             m = NODECODE_DEFAULT_MODEL
         a_url = a_url or os.environ.get("NODECODE_API_URL") or "https://api.nodecode.ai/v1"
         a_key = a_key or os.environ.get("NODECODE_API_KEY")
+    if p == "airub":
+        if m is None:
+            m = AIRUB_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("AIRUB_API_URL") or "https://api.airub.ru/v1"
+        a_key = a_key or os.environ.get("AIRUB_API_KEY")
     return m, p, a_url, a_key
 
 

@@ -1,7 +1,7 @@
 from typing import Any, Dict, List, Union
 from pydantic import BaseModel
 from npcpy.data.image import compress_image
-from npcpy.npc_sysenv import get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS, INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL
+from npcpy.npc_sysenv import get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS, INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL
 import base64
 import json
 import os
@@ -2613,6 +2613,8 @@ def get_litellm_response(
         model = INFER_DEFAULT_MODEL
     if not model and provider == "nodecode":
         model = NODECODE_DEFAULT_MODEL
+    if not model and provider == "airub":
+        model = AIRUB_DEFAULT_MODEL
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")
     result = {
@@ -2870,6 +2872,13 @@ def get_litellm_response(
         api_key = api_key or os.environ.get("NODECODE_API_KEY")
         if not api_key:
             raise ValueError("Nodecode requires NODECODE_API_KEY or an explicit api_key.")
+        provider = "openai"
+    elif provider == 'airub':
+        model = model or AIRUB_DEFAULT_MODEL
+        api_url = api_url or os.environ.get("AIRUB_API_URL") or "https://api.airub.ru/v1"
+        api_key = api_key or os.environ.get("AIRUB_API_KEY")
+        if not api_key:
+            raise ValueError("airub requires AIRUB_API_KEY or an explicit api_key.")
         provider = "openai"
 
     if attachments:
