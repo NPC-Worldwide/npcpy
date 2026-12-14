@@ -82,6 +82,9 @@ def _normalize_base_url(url: Optional[str]) -> str:
     parts = urllib.parse.urlsplit(url)
     scheme = parts.scheme or "http"
     host = parts.hostname or "localhost"
+    if ":" in host:
+        # urlsplit strips the brackets of an IPv6 literal; a URL needs them back.
+        host = f"[{host}]"
     port = parts.port
     netloc = host
     if port is not None:

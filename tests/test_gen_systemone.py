@@ -40,6 +40,12 @@ def test_normalize_base_url_variants():
     assert _normalize_base_url("localhost") == "http://localhost:11434"
 
 
+def test_normalize_base_url_keeps_ipv6_brackets():
+    assert _normalize_base_url("http://[::1]:11434") == "http://[::1]:11434"
+    assert _normalize_base_url("[::1]:8080/v1") == "http://[::1]:8080"
+    assert _normalize_base_url("http://[2001:db8::7]") == "http://[2001:db8::7]:11434"
+
+
 def test_choice_parses_response(mock_ollama):
     client = OllamaSystem1Client(OllamaSystem1Config(model="nimble", base_url=mock_ollama))
     result = client.choice(
