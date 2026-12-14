@@ -215,6 +215,20 @@ class TestLoadFileContents:
         finally:
             shutil.rmtree(temp_dir)
 
+    def test_load_file_contents_yml_matches_yaml(self, tmp_path):
+        """`.yml` is the same YAML text as `.yaml` and must load the same way."""
+        from npcpy.data.load import load_file_contents
+
+        body = "city: Halifax\nregion: East\n"
+        yaml_file = tmp_path / "places.yaml"
+        yml_file = tmp_path / "places.yml"
+        yaml_file.write_text(body, encoding="utf-8")
+        yml_file.write_text(body, encoding="utf-8")
+
+        expected = [body.strip()]
+        assert load_file_contents(yaml_file) == expected
+        assert load_file_contents(yml_file) == expected
+
     def test_load_file_contents_error_handling(self):
         """Test load_file_contents error handling"""
         from npcpy.data.load import load_file_contents
