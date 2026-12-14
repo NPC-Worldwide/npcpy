@@ -62,3 +62,43 @@ def test_claude_parser_keeps_assistant_text_without_a_result_event():
         parser.feed(json.dumps(event))
 
     assert parser.finalize().text == "Let me check.\nAll good."
+
+
+def test_run_cli_agent_claude_passes_system_prompt_on_first_turn(monkeypatch):
+    captured = {}
+
+    def fake_run(cmd, parser, verbose=False):
+        captured["cmd"] = cmd
+        return {"response": "ok", "output": "ok", "messages": [], "usage": {}, "session_id": None}
+
+    monkeypatch.setattr(cli_agent, "_run_subprocess_parsed", fake_run)
+
+    result = cli_agent.run_cli_agent("claude_code", "hello", system_prompt="Be concise")
+
+    cmd = captured["cmd"]
+    assert "--system-prompt" in cmd
+    assert cmd[cmd.index("--system-prompt") + 1] == "Be concise"
+    assert "--session-id" in cmd
+    assert "--resume" not in cmd
+    assert result["session_id"] == cmd[cmd.index("--session-id") + 1]
+
+
+def test_run_cli_agent_claude_resumes_existing_session(monkeypatch):
+    captured = {}
+
+    def fake_run(cmd, parser, verbose=False):
+        captured["cmd"] = cmd
+        return {"response": "ok", "output": "ok", "messages": [], "usage": {}, "session_id": "s-claude"}
+
+    monkeypatch.setattr(cli_agent, "_run_subprocess_parsed", fake_run)
+
+    result = cli_agent.run_cli_agent(
+        "claude_code", "follow up", system_prompt="Be concise", session_id="s-claude"
+    )
+
+    cmd = captured["cmd"]
+    assert "--resume" in cmd
+    assert cmd[cmd.index("--resume") + 1] == "s-claude"
+    assert "--session-id" not in cmd
+    assert "--system-prompt" not in cmd
+    assert result["session_id"] == "s-claude"

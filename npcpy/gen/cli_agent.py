@@ -290,8 +290,10 @@ def _build_history_summary(history, max_turns=8):
 
 def _build_cli_cmd(provider, model, prompt, system_prompt=None, session_id=None, history=None, images=None, think=None):
     if provider in ("claude_code", "claude"):
-        sid = session_id or str(uuid.uuid4())
-        cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--session-id", sid]
+        if session_id:
+            cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--resume", session_id]
+        else:
+            cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--session-id", str(uuid.uuid4())]
         if model:
             cmd += ["--model", model]
         if system_prompt and not session_id:
@@ -445,9 +447,6 @@ def run_cli_agent(provider, prompt, model=None, system_prompt=None, session_id=N
         if resolver:
             session_id = resolver()
 
-    if provider in ("claude", "claude_code") and not session_id:
-        session_id = str(uuid.uuid4())
-
     parser_cls = _STREAM_PARSERS.get(provider)
 
     if n_samples > 1:
@@ -482,5 +481,8 @@ def run_cli_agent(provider, prompt, model=None, system_prompt=None, session_id=N
         if extra_usage:
             result["usage"] = {**result.get("usage", {}), **extra_usage}
 
-    result["session_id"] = result.get("session_id") or session_id
+    fallback_session_id = session_id
+    if not fallback_session_id and "--session-id" in cmd:
+        fallback_session_id = cmd[cmd.index("--session-id") + 1]
+    result["session_id"] = result.get("session_id") or fallback_session_id
     return result
