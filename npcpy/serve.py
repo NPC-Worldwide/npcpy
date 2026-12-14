@@ -6432,6 +6432,9 @@ def openai_chat_completions():
                 content = response.get("response") or response.get("output") or str(response)
             else:
                 content = str(response)
+            usage = response.get("usage") if isinstance(response, dict) else None
+            prompt_tokens = usage.get("input_tokens", 0) if usage else -1
+            completion_tokens = usage.get("output_tokens", 0) if usage else -1
             return jsonify({
                 "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
                 "object": "chat.completion",
@@ -6446,9 +6449,9 @@ def openai_chat_completions():
                     "finish_reason": "stop"
                 }],
                 "usage": {
-                    "prompt_tokens": -1,
-                    "completion_tokens": -1,
-                    "total_tokens": -1
+                    "prompt_tokens": prompt_tokens,
+                    "completion_tokens": completion_tokens,
+                    "total_tokens": prompt_tokens + completion_tokens if usage else -1
                 }
             })
     except Exception as e:
