@@ -1243,6 +1243,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Kunavo</summary>
+
+Set [`KUNAVO_API_KEY`](https://kunavo.com/docs/authentication#api-keys) and select `provider="kunavo"`. The default model is `claude-haiku-4-5`. To choose another, use the full `id` of an entry with `kunavo.endpoint` set to `chat` from authenticated `GET /v1/models`. A shorthand such as `sonnet` can return a 404.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello.", provider="kunavo", model="claude-sonnet-5-5", max_tokens=32)
+print(response["response"])
+```
+
+This example makes a billable request. The default base URL is `https://api.kunavo.com/v1`. Use `KUNAVO_API_URL` for a trusted override. Explicit `api_url` and `api_key` arguments take precedence. In a matrix with several providers, set each provider’s environment variables and omit shared connection arguments.
+
+</details>
 <details><summary>LLMTR</summary>
 
 Set `LLMTR_API_KEY` and use `provider="llmtr"` with a `vendor/model` ID from LLMTR's public model list (`GET https://llmtr.com/v1/models`), for example `qwen/qwen3.8-flash` (default), `qwen/qwen3.8-max` or `mistral/devstral-medium-latest`. Requests go to the OpenAI-compatible Base URL `https://llmtr.com/v1`; set `LLMTR_API_URL` to override it. Usage is prepaid; keys are created in the [LLMTR dashboard](https://llmtr.com/dashboard/keys).

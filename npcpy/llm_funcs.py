@@ -27,6 +27,7 @@ from npcpy.npc_sysenv import (
     INFER_DEFAULT_MODEL,
     NODECODE_DEFAULT_MODEL,
     AIRUB_DEFAULT_MODEL,
+    resolve_kunavo_settings,
 )
 
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
@@ -200,6 +201,22 @@ def resolve_model_provider(
             p = team.provider
     else:
         pass
+    if provider == "kunavo" or (provider is None and p == "kunavo"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "kunavo":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_kunavo_settings(model, api_url, api_key)
+        return m, "kunavo", a_url, a_key
+    # Switching away from Kunavo must not carry its key or URL into a different run.
+    if p == "kunavo":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "kunavo":
+        npc = None
+    if getattr(team, "provider", None) == "kunavo":
+        team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
         a_url = npc.api_url
     if a_url is None and team is not None and getattr(team, 'api_url', None) is not None:
@@ -341,8 +358,6 @@ def get_llm_response(
         npc=npc, team=team, model=model, provider=provider,
         api_url=api_url, api_key=api_key, images=images, attachments=attachments,
     )
-    if api_key is None:
-        api_key = base_api_key
 
     use_matrix = matrix is not None and len(matrix) > 0
     multi_sample = n_samples and n_samples > 1
@@ -380,7 +395,7 @@ def get_llm_response(
             model=run_model,
             provider=run_provider,
             api_url=run_api_url,
-            api_key=api_key,
+            api_key=run_api_key,
             images=images,
             attachments=attachments,
             stream=stream,
@@ -448,7 +463,7 @@ def get_llm_response(
                 model=run_model,
                 provider=run_provider,
                 api_url=run_api_url,
-                api_key=api_key,
+                api_key=run_api_key,
                 images=images,
                 attachments=attachments,
                 stream=stream,

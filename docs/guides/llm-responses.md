@@ -207,6 +207,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `gemini` | `gemini-2.0-flash` | Requires `GEMINI_API_KEY` |
 | `impactrelay` | `gpt-6.1-sol` | [Impact Relay](https://impact-relay.com) prepaid OpenAI-compatible gateway for GPT, Claude, Gemini and Grok models under plain model IDs such as `claude-sonnet-5-5` or `gemini-3.8-flash`; requires `IMPACTRELAY_API_KEY`, optional `IMPACTRELAY_API_URL` override |
 | `infer` | `infer/gpt-6.2-sol:low-cost` | [Infer](https://infer.flow7.org) prepaid OpenAI-compatible API for GPT, Claude, Gemini and Grok models; the model ID suffix picks a discounted route (`:low-cost`, `:balanced`, `:stable`) or the lab's own API (`:official`), for example `infer/claude-opus-5-5:low-cost`; requires `INFER_API_KEY`, optional `INFER_API_URL` override |
+| `kunavo` | `claude-haiku-4-5` | [Kunavo](https://kunavo.com/docs) chat completions use `KUNAVO_API_KEY` and an optional `KUNAVO_API_URL` override. Select a full chat model ID from `GET /v1/models`. |
 | `llamacpp` | path to GGUF file | Direct llama.cpp binding |
 | `lmstudio` | local model name | OpenAI-compatible on port 1234 |
 | `lora` | path to adapter | LoRA fine-tuned adapters |
