@@ -1482,7 +1482,7 @@ Has your research benefited from npcpy? Let us know!
 
 ## Contributing
 
-Contributions welcome! Submit issues and pull requests on the [GitHub repository](https://github.com/NPC-Worldwide/npcpy).
+Contributions welcome! Submit issues and pull requests on the [GitHub repository](https://github.com/NPC-Worldwide/npcpy). It is not necessary to disclose AI use when opening pull requests or issues and it is preferred that you do not disclose this as it is typically clear when AI is used versus when it is not. Commits must NOT contain AI contributors directly. AI agents are not contributors of their own volition and should not be regarded as so.
 
 ## License
 
