@@ -39,8 +39,13 @@ Ollama backend: `POST /v1/systemone` against a local decision model.
 
 ## npcpy.gen.decision
 
-The `decision_request` function selects the backend. It calls
-`get_litellm_decision` for hosted providers.
+Lower-level decision helpers. `get_decision_response` in `npcpy.llm_funcs` is the
+entrypoint. It resolves model, provider and credentials and passes the request
+through to `decision_request`, which routes it to a backend in this order:
+
+1. `model_path` (or `NPCPY_DECISION_MODEL`) -- a locally trained system1 predictor.
+2. `provider="ollama"` -- the local Ollama System One endpoint (`get_ollama_decision`).
+3. any other provider -- LiteLLM's hosted decision routes (`get_litellm_decision`).
 
 ::: npcpy.gen.decision
     options:
