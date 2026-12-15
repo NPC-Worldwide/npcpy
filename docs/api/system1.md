@@ -1,7 +1,7 @@
 # System One
 
-Fast, typed decisions (choice / yes-no / scoring) from either a locally trained
-classifier over embeddings or a local Ollama decision model.
+Use a trained classifier, a local Ollama model or a hosted provider to choose
+between options, answer yes/no questions or assign scores.
 
 See the [System One Decisions guide](../guides/system-one.md) for usage.
 
@@ -37,25 +37,15 @@ Ollama backend: `POST /v1/systemone` against a local decision model.
       show_root_heading: false
       show_if_no_docstring: true
 
-## npcpy.gen.decisions
-
-Hosted backend: `POST /decisions` against OpenAI, Gemini, or Perplexity.
-
-::: npcpy.gen.decisions
-    options:
-      show_source: true
-      members: true
-      filters:
-        - "!^_"
-        - "!^[A-Z]{2,}"
-        - "!test_"
-      inherited_members: false
-      show_root_heading: false
-      show_if_no_docstring: true
-
 ## npcpy.gen.decision
 
-Unified decision surface with backend selection, batching, and routing.
+Lower-level decision helpers. `get_decision_response` in `npcpy.llm_funcs` is the
+entrypoint. It resolves model, provider and credentials and passes the request
+through to `decision_request`, which routes it to a backend in this order:
+
+1. `model_path` (or `NPCPY_DECISION_MODEL`) -- a locally trained system1 predictor.
+2. `provider="ollama"` -- the local Ollama System One endpoint (`get_ollama_decision`).
+3. any other provider -- LiteLLM's hosted decision routes (`get_litellm_decision`).
 
 ::: npcpy.gen.decision
     options:
