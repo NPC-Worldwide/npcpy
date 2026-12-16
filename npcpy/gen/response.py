@@ -4,7 +4,7 @@ from npcpy.data.image import compress_image
 from npcpy.npc_sysenv import (
     get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS,
     INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL,
-    resolve_kunavo_settings,
+    resolve_kunavo_settings, resolve_bf16_settings,
 )
 import base64
 import json
@@ -2636,6 +2636,11 @@ def get_litellm_response(
         model, api_url, api_key = resolve_kunavo_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("Kunavo requires KUNAVO_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "bf16":
+        model, api_url, api_key = resolve_bf16_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("bf16.ai requires BF16_API_KEY or an explicit api_key.")
         provider = "openai"
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")

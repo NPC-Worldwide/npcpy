@@ -1193,6 +1193,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>bf16.ai</summary>
+
+Set `BF16_API_KEY` and select `provider="bf16"` for chat completions via [bf16.ai](https://bf16.ai). The default model is `bf16/auto` (smart routing; variants include `bf16/auto:fast`, `bf16/auto:coding`, and `bf16/auto:reasoning`). To choose a specific model, pass a chat model ID from the public model list (`GET https://api.bf16.ai/v1/models`, no key needed), for example `deepseek/deepseek-v4.1-flash-uncensored`, `qwen/qwen4-35b-a3b-uncensored`, `zai-org/glm-5.3-uncensored`, or `moonshotai/kimi-k3.1-pro-uncensored`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="bf16", model="bf16/auto")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.bf16.ai/v1`; set `BF16_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Usage is billed per token with Zero Data Retention on inference prompts and completions; see the [API docs](https://bf16.ai/docs) and [models page](https://bf16.ai/models).
+
+</details>
 <details><summary>cheapaimodel</summary>
 
 Set `CHEAPAIMODEL_API_KEY` and use `provider="cheapaimodel"` with a model ID from the [model list](https://cheapaimodel.ai/models), for example `deepseek-v4-1-flash`, `glm-5.3`, `kimi-k3` or `grok-4.7`. Requests go to the OpenAI-compatible base URL `https://api.cheapaimodel.ai/v1`; set `CHEAPAIMODEL_API_URL` to override it. Usage is billed per token from a prepaid USD balance; create a key in the [console](https://console.cheapaimodel.ai/keys). See the [docs](https://cheapaimodel.ai/docs) or [cheapaimodel.ai](https://cheapaimodel.ai/?utm_source=npcpy).

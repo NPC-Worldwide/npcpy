@@ -29,6 +29,7 @@ INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
 NODECODE_DEFAULT_MODEL = "nodecode-cyber-v1"
 AIRUB_DEFAULT_MODEL = "claude-sonnet-5-5"
 KUNAVO_DEFAULT_MODEL = "claude-haiku-4-5"
+BF16_DEFAULT_MODEL = "bf16/auto"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -63,6 +64,15 @@ def resolve_kunavo_settings(model=None, api_url=None, api_key=None):
         model or KUNAVO_DEFAULT_MODEL,
         api_url or os.environ.get("KUNAVO_API_URL") or "https://api.kunavo.com/v1",
         api_key or os.environ.get("KUNAVO_API_KEY"),
+    )
+
+
+def resolve_bf16_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or BF16_DEFAULT_MODEL,
+        api_url or os.environ.get("BF16_API_URL") or "https://api.bf16.ai/v1",
+        api_key or os.environ.get("BF16_API_KEY"),
     )
 
 
