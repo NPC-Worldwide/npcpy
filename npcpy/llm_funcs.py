@@ -27,6 +27,7 @@ from npcpy.npc_sysenv import (
     INFER_DEFAULT_MODEL,
     NODECODE_DEFAULT_MODEL,
     AIRUB_DEFAULT_MODEL,
+    HOPSCOTCH_DEFAULT_MODEL,
     resolve_kunavo_settings,
     resolve_bf16_settings,
 )
@@ -343,6 +344,11 @@ def resolve_model_provider(
             m = AIRUB_DEFAULT_MODEL
         a_url = a_url or os.environ.get("AIRUB_API_URL") or "https://api.airub.ru/v1"
         a_key = a_key or os.environ.get("AIRUB_API_KEY")
+    if p == "hopscotch":
+        if m is None:
+            m = HOPSCOTCH_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("HOPSCOTCH_API_URL") or "https://api.hopscotchlabs.ai/v1"
+        a_key = a_key or os.environ.get("HOPSCOTCH_API_KEY")
     return m, p, a_url, a_key
 
 
