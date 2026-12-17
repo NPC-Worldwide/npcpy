@@ -6361,9 +6361,16 @@ def openai_chat_completions():
                     for chunk in response:
                         if isinstance(chunk, str):
                             delta_content = chunk
-                        elif hasattr(chunk, 'choices') and chunk.choices:
-                            delta = chunk.choices[0].delta
-                            delta_content = getattr(delta, 'content', '') or ''
+                        elif isinstance(chunk, dict):
+                            # llama.cpp and qllm chunks are dicts; usage records have no choices or content
+                            choices = chunk.get('choices')
+                            if choices:
+                                delta_content = choices[0].get('delta', {}).get('content') or ''
+                            else:
+                                delta_content = chunk.get('content') or ''
+                        elif hasattr(chunk, 'choices'):
+                            # usage-only chunks come with an empty choices list
+                            delta_content = (getattr(chunk.choices[0].delta, 'content', '') or '') if chunk.choices else ''
                         elif hasattr(chunk, 'message'):
                             delta_content = getattr(chunk.message, 'content', '') or ''
                         else:
