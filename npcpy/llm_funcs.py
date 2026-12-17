@@ -152,6 +152,7 @@ def gen_video(
             print(f"Veo 3 generation failed: {e}")
             print("Falling back to diffusers...")
             provider = "diffusers"
+            model = None
     
     if provider == "diffusers" or provider is None:
       
