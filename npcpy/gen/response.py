@@ -2632,6 +2632,17 @@ def get_litellm_response(
         model = NODECODE_DEFAULT_MODEL
     if not model and provider == "airub":
         model = AIRUB_DEFAULT_MODEL
+    if not model:
+        _provider_default_models = {
+            "trustedrouter": "deepseek/deepseek-v4-flash",
+            "llmtr": "qwen/qwen3.8-flash",
+            "morse": "deepseek/deepseek-v4.1-flash",
+            "worldrouter": "claude-opus-5-5:value-lite",
+            "atlara": "DeepSeek-V4.1-Flash",
+            "impactrelay": "gpt-6.1-sol",
+            "straitly": "deepseek/deepseek-v4-1-flash-1017",
+        }
+        model = _provider_default_models.get(provider, model)
     if provider == "kunavo":
         model, api_url, api_key = resolve_kunavo_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
