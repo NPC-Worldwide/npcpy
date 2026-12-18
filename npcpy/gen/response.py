@@ -3192,67 +3192,59 @@ def get_litellm_response(
             _attach_raw_usage_snoop(resp, raw_provider_usage)
             def _usage_aware_stream():
                 final_usage_yielded = False
-                closing = False
-                try:
-                    for chunk in original_resp:
-                        collected_chunks.append(chunk)
-                        # Some providers emit a final chunk with usage but empty choices.
-                        usage = getattr(chunk, 'usage', None)
-                        if usage is None and isinstance(chunk, dict):
-                            usage = chunk.get('usage')
-                        if usage:
-                            final_usage_yielded = True
-                        yield chunk
-                except GeneratorExit:
-                    closing = True
-                    raise
-                finally:
-                    if closing:
-                        return
-                    raw_cost = raw_provider_usage.get("cost")
-                    if raw_cost is not None:
+                for chunk in original_resp:
+                    collected_chunks.append(chunk)
+                    # Some providers emit a final chunk with usage but empty choices.
+                    usage = getattr(chunk, 'usage', None)
+                    if usage is None and isinstance(chunk, dict):
+                        usage = chunk.get('usage')
+                    if usage:
+                        final_usage_yielded = True
+                    yield chunk
+                raw_cost = raw_provider_usage.get("cost")
+                if raw_cost is not None:
+                    try:
+                        cost = float(raw_cost)
+                    except (TypeError, ValueError):
+                        cost = None
+                    if cost is not None:
                         try:
-                            cost = float(raw_cost)
+                            raw_in = int(raw_provider_usage.get("prompt_tokens") or 0)
                         except (TypeError, ValueError):
-                            cost = None
-                        if cost is not None:
-                            try:
-                                raw_in = int(raw_provider_usage.get("prompt_tokens") or 0)
-                            except (TypeError, ValueError):
-                                raw_in = 0
-                            try:
-                                raw_out = int(raw_provider_usage.get("completion_tokens") or 0)
-                            except (TypeError, ValueError):
-                                raw_out = 0
-                            yield {"type": "usage", "input_tokens": raw_in, "output_tokens": raw_out, "cost": cost}
-                            return
-                    if not final_usage_yielded and collected_chunks:
+                            raw_in = 0
                         try:
-                            complete = litellm.stream_chunk_builder(collected_chunks, messages=api_params.get('messages'))
+                            raw_out = int(raw_provider_usage.get("completion_tokens") or 0)
+                        except (TypeError, ValueError):
+                            raw_out = 0
+                        yield {"type": "usage", "input_tokens": raw_in, "output_tokens": raw_out, "cost": cost}
+                        return
+                if not final_usage_yielded and collected_chunks:
+                    try:
+                        complete = litellm.stream_chunk_builder(collected_chunks, messages=api_params.get('messages'))
+                    except Exception:
+                        complete = None
+                    if complete and hasattr(complete, 'usage') and complete.usage:
+                        inp = getattr(complete.usage, 'prompt_tokens', 0) or 0
+                        out = getattr(complete.usage, 'completion_tokens', 0) or 0
+                        if inp or out:
+                            yield {"type": "usage", "input_tokens": inp, "output_tokens": out}
+                    else:
+                        # Last resort: estimate output tokens from collected text.
+                        try:
+                            full_text = ''
+                            for c in collected_chunks:
+                                if hasattr(c, 'choices') and c.choices:
+                                    deltas = [getattr(ch.delta, 'content', None) for ch in c.choices]
+                                    full_text += ''.join(d for d in deltas if d)
+                                elif isinstance(c, dict) and c.get('choices'):
+                                    deltas = [ch.get('delta', {}).get('content') for ch in c['choices']]
+                                    full_text += ''.join(d for d in deltas if d)
+                            if full_text:
+                                out = litellm.token_counter(model=api_params.get('model'), text=full_text)
+                                if out:
+                                    yield {"type": "usage", "input_tokens": 0, "output_tokens": out}
                         except Exception:
-                            complete = None
-                        if complete and hasattr(complete, 'usage') and complete.usage:
-                            inp = getattr(complete.usage, 'prompt_tokens', 0) or 0
-                            out = getattr(complete.usage, 'completion_tokens', 0) or 0
-                            if inp or out:
-                                yield {"type": "usage", "input_tokens": inp, "output_tokens": out}
-                        else:
-                            # Last resort: estimate output tokens from collected text.
-                            try:
-                                full_text = ''
-                                for c in collected_chunks:
-                                    if hasattr(c, 'choices') and c.choices:
-                                        deltas = [getattr(ch.delta, 'content', None) for ch in c.choices]
-                                        full_text += ''.join(d for d in deltas if d)
-                                    elif isinstance(c, dict) and c.get('choices'):
-                                        deltas = [ch.get('delta', {}).get('content') for ch in c['choices']]
-                                        full_text += ''.join(d for d in deltas if d)
-                                if full_text:
-                                    out = litellm.token_counter(model=api_params.get('model'), text=full_text)
-                                    if out:
-                                        yield {"type": "usage", "input_tokens": 0, "output_tokens": out}
-                            except Exception:
-                                pass
+                            pass
             result["response"] = _usage_aware_stream()
             return result
         else:
