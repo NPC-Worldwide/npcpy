@@ -4657,6 +4657,8 @@ def text_predict():
                     if cancellation_flags.get(current_stream_id, False):
                         print(f"Cancellation flag triggered for {current_stream_id}. Breaking loop.")
                         break
+                if isinstance(response_chunk, dict) and response_chunk.get("type") == "usage":
+                    continue
                 chunk_content = ""
                 if "hf.co" in model or provider == 'ollama':
                     msg = response_chunk["message"] if "message" in response_chunk else None
