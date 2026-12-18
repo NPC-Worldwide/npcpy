@@ -84,11 +84,14 @@ def generate_video_minimax(
     raise TimeoutError("Timed out waiting for MiniMax video generation")
 
 
+DEFAULT_DIFFUSERS_VIDEO_MODEL = "damo-vilab/text-to-video-ms-1.7b"
+
+
 def generate_video_diffusers(
     prompt,
-    model,
+    model=DEFAULT_DIFFUSERS_VIDEO_MODEL,
     npc=None,
-    device="gpu",
+    device="cpu",
     output_path="",
     num_inference_steps=5,
     num_frames=25,
@@ -102,9 +105,9 @@ def generate_video_diffusers(
     import os 
     import cv2
 
-    
+    model_id = model or DEFAULT_DIFFUSERS_VIDEO_MODEL
     pipe = DiffusionPipeline.from_pretrained(
-        "damo-vilab/text-to-video-ms-1.7b", torch_dtype=torch.float32
+        model_id, torch_dtype=torch.float32
     ).to(device)
     pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config)
 
