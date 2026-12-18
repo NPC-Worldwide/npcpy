@@ -28,6 +28,7 @@ ATLARA_DEFAULT_MODEL = "DeepSeek-V4.1-Flash"
 INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
 NODECODE_DEFAULT_MODEL = "nodecode-cyber-v1"
 AIRUB_DEFAULT_MODEL = "claude-sonnet-5-5"
+HOPSCOTCH_DEFAULT_MODEL = "z-ai/glm-5.3"
 KUNAVO_DEFAULT_MODEL = "claude-haiku-4-5"
 BF16_DEFAULT_MODEL = "bf16/auto"
 _PROVIDER_FALLBACK_MODELS = {
