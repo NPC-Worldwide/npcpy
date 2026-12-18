@@ -382,8 +382,16 @@ def ollama_image_gen(
     """
     import requests
 
-    if api_url is None:
-        api_url = os.environ.get('OLLAMA_API_URL', 'http://localhost:11434')
+    if not api_url:
+        api_url = (
+            os.environ.get('OLLAMA_API_URL')
+            or os.environ.get('OLLAMA_HOST')
+            or 'http://localhost:11434'
+        )
+
+    api_url = api_url.strip().rstrip('/')
+    if not api_url.startswith(('http://', 'https://')):
+        api_url = f"http://{api_url}"
 
     endpoint = f"{api_url}/api/generate"
 
