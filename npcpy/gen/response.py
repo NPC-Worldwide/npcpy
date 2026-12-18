@@ -2605,6 +2605,17 @@ def _parse_response_format(result, llm_response, format):
             result["error"] = "Invalid YAML response"
 
 
+def _extract_message_content(message):
+    """Return message.content, falling back to message.refusal when content is empty."""
+    content = getattr(message, "content", None)
+    if content:
+        return content
+    refusal = getattr(message, "refusal", None)
+    if isinstance(refusal, str) and refusal:
+        return refusal
+    return content
+
+
 def get_litellm_response(
     prompt: str = None,
     model: str = None,
@@ -3246,7 +3257,7 @@ def get_litellm_response(
             return result
         else:
             
-            llm_response = resp.choices[0].message.content
+            llm_response = _extract_message_content(resp.choices[0].message)
             result["response"] = llm_response
             assistant_msg = {"role": "assistant", "content": llm_response}
             if hasattr(resp.choices[0].message, 'tool_calls') and resp.choices[0].message.tool_calls:
@@ -3371,7 +3382,7 @@ def get_litellm_response(
                     + (getattr(final_resp.usage, 'completion_tokens', 0) or 0),
                 }
             if final_resp.choices:
-                final_content = final_resp.choices[0].message.content
+                final_content = _extract_message_content(final_resp.choices[0].message)
                 processed_result["response"] = final_content
                 processed_result["messages"].append({"role": "assistant", "content": final_content})
                 _parse_response_format(processed_result, final_content, format)
@@ -3387,7 +3398,7 @@ def get_litellm_response(
         
         
     else:
-        llm_response = resp.choices[0].message.content
+        llm_response = _extract_message_content(resp.choices[0].message)
         result["messages"].append({"role": "assistant", "content": llm_response})
         
         if stream:
