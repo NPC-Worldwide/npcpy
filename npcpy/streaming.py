@@ -197,6 +197,8 @@ def parse_stream_chunk(response_chunk, model: str = "", provider: str = "") -> T
                 continue
             if hasattr(delta, 'content') and delta.content:
                 content += delta.content
+            elif isinstance(getattr(delta, 'refusal', None), str):
+                content += delta.refusal
             if hasattr(delta, 'reasoning_content') and delta.reasoning_content:
                 reasoning += delta.reasoning_content
             if hasattr(delta, 'tool_calls') and delta.tool_calls:
