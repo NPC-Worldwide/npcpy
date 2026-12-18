@@ -5213,7 +5213,7 @@ def stream():
                             chunk_data = {
                                 "id": getattr(response_chunk, "id", None),
                                 "object": getattr(response_chunk, "object", None),
-                                "created": getattr(response_chunk, "created", datetime.datetime.now().strftime('YYYY-DD-MM-HHMMSS')),
+                                "created": getattr(response_chunk, "created", int(time.time())),
                                 "model": getattr(response_chunk, "model", model),
                                 "choices": [
                                     {
@@ -5599,7 +5599,7 @@ def stream():
                 chunk_data = {
                         "id": None,
                         "object": None,
-                        "created": datetime.datetime.now().strftime('YYYY-DD-MM-HHMMSS'),
+                        "created": int(time.time()),
                         "model": model,
                         "choices": [
                             {
@@ -5619,7 +5619,7 @@ def stream():
                 chunk_data = {
                         "id": None,
                         "object": None,
-                        "created": datetime.datetime.now().strftime('YYYY-DD-MM-HHMMSS'),
+                        "created": int(time.time()),
                         "model": model,
                         "choices": [
                             {
@@ -5642,7 +5642,7 @@ def stream():
                         chunk_data = {
                             "id": None,
                             "object": None,
-                            "created": datetime.datetime.now().strftime('YYYY-DD-MM-HHMMSS'),
+                            "created": int(time.time()),
                             "model": model,
                             "choices": [
                                 {
