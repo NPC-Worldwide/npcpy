@@ -464,7 +464,7 @@ def generate_image(
     Args:
         prompt (str): The prompt for generating/editing the image.
         model (str): The model to use.
-        provider (str): The provider to use ('openai', 'diffusers', 'gemini', 'ollama').
+        provider (str): The provider to use ('openai', 'diffusers', 'gemini', 'ollama', 'pixelrouter').
         height (int): The height of the output image. None lets the provider pick.
         width (int): The width of the output image. None lets the provider pick.
         n_images (int): Number of images to generate.
@@ -492,7 +492,13 @@ def generate_image(
     
     all_generated_pil_images = []
 
-    if provider == "diffusers":
+    if provider == "pixelrouter":
+        from .pixelrouter import render_image
+
+        if attachments or n_images != 1 or api_url or custom_model_path:
+            raise ValueError("Pixel Router supports a single text-to-image request at its hosted endpoint")
+        all_generated_pil_images.append(render_image(prompt, model or "auto", width, height, api_key))
+    elif provider == "diffusers":
         if attachments:
             raise ValueError("Image editing not supported with diffusers provider")
 
