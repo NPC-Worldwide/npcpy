@@ -393,6 +393,19 @@ mcp_servers:
 
 Floo - build and run production web apps with your agent: hosting, Postgres, auth, scheduled jobs and storage, managed through MCP. Set `FLOO_KEY` to your Floo API key (OAuth is also supported by the server) and its tools (list_orgs, list_apps, create_app, plan_deploy, list_deploys, get_logs, set_env_var, and more) become available to every NPC on the team. See `examples/floo_mcp_example.py` for the same server attached to a single agent in Python, and https://getfloo.com/docs/guides/mcp for the Floo MCP docs.
 
+#### Zero-auth remote MCP servers: Health Vietnam example
+
+If a remote Streamable HTTP MCP server requires no authentication, omit `headers`:
+
+```yaml
+mcp_servers:
+  - name: health_vietnam
+    url: https://healthvietnam.com/mcp
+    transport: streamable-http
+```
+
+[Health Vietnam](https://github.com/healthvietnam/healthvietnam.com) exposes 12 read-only tools (`search_medical_guides`, `get_clinical_methodology`, `recommend_clinical_tools`, `calculate_health_metric`, `search_medical_directory`, and more) for multilingual medical guides and WHO Asia-Pacific clinical reference calculators (`CC BY 4.0`, informational reference only — do not pass PHI/PII). See `examples/health_vietnam_mcp_example.py` for attaching it to a single `ToolAgent` in Python.
+
 ### npc_team/ Directory Structure
 
 ```
