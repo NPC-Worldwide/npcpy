@@ -266,6 +266,9 @@ def resolve_model_provider(
     if p == "runcrate":
         a_url = a_url or os.environ.get("RUNCRATE_API_URL") or "https://api.runcrate.ai/v1"
         a_key = a_key or os.environ.get("RUNCRATE_API_KEY")
+    if p == "fluence":
+        a_url = a_url or os.environ.get("FLUENCE_API_URL") or "https://api.fluence.cloud/v1"
+        a_key = a_key or os.environ.get("FLUENCE_API_KEY")
     if p == "cloudgpu":
         a_url = a_url or os.environ.get("CLOUDGPU_API_URL") or "https://cloudgpu.app/v1"
         a_key = a_key or os.environ.get("CLOUDGPU_API_KEY")
