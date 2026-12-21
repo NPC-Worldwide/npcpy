@@ -550,10 +550,25 @@ class Jinx:
                         self.jinx_name, engine_name, expanded_yaml_string,
                     )
                     expanded_steps = yaml.safe_load(expanded_yaml_string)
-                    
+                    # Nested engines are inlined into the caller. Preserve the
+                    # caller's step arguments as runtime inputs, rather than
+                    # dropping them when the engine body is copied.
                     if isinstance(expanded_steps, list):
+                        for expanded_step in expanded_steps:
+                            if isinstance(expanded_step, dict):
+                                existing_inputs = expanded_step.get('context') or {}
+                                if not isinstance(existing_inputs, dict):
+                                    existing_inputs = {}
+                                existing_inputs.update(jinx_args)
+                                expanded_step['context'] = existing_inputs
                         final_rendered_steps.extend(expanded_steps)
                     elif expanded_steps is not None:
+                        if isinstance(expanded_steps, dict):
+                            existing_inputs = expanded_steps.get('context') or {}
+                            if not isinstance(existing_inputs, dict):
+                                existing_inputs = {}
+                            existing_inputs.update(jinx_args)
+                            expanded_steps['context'] = existing_inputs
                         final_rendered_steps.append(expanded_steps)
                 except Exception as e:
                     final_rendered_steps.append(raw_step)
@@ -661,6 +676,24 @@ class Jinx:
         step_name = step.get("name", "unnamed_step")
         step_npc = step.get("npc")
         active_npc = step_npc if step_npc else npc
+
+        # Inlined nested-jinx steps carry their caller-supplied inputs in
+        # `context`. Merge them before rendering so the engine can read its
+        # declared inputs through the normal runtime context API.
+        step_inputs = step.get("context") or {}
+        if isinstance(step_inputs, dict):
+            def render_step_input(value):
+                if isinstance(value, str):
+                    try:
+                        return jinja_env.from_string(value).render(**context)
+                    except Exception:
+                        return value
+                if isinstance(value, dict):
+                    return {key: render_step_input(item) for key, item in value.items()}
+                if isinstance(value, list):
+                    return [render_step_input(item) for item in value]
+                return value
+            context.update(render_step_input(step_inputs))
 
         code_content = step.get("code") or ""
         logger.debug(
