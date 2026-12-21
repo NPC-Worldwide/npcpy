@@ -2793,6 +2793,12 @@ def get_litellm_response(
         api_key = api_key or "omlx"
         if 'timeout' not in kwargs:
             kwargs['timeout'] = 300
+    elif provider == 'rapid-mlx':
+        api_url = api_url or "http://127.0.0.1:8000/v1"
+        provider = "openai"
+        api_key = api_key or "rapid-mlx"
+        if 'timeout' not in kwargs:
+            kwargs['timeout'] = 300
     elif provider == 'minimax':
         api_url = api_url or os.environ.get("MINIMAX_API_URL") or "https://api.minimax.io/v1"
         api_key = api_key or os.environ.get("MINIMAX_API_KEY")

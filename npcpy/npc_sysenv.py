@@ -589,7 +589,11 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
             data = response.json()
             for model in data.get('data', []):
                 model_id = model.get('id', model.get('name', 'unknown'))
-                available_models[model_id] = "omlx"
+                # Rapid-MLX also defaults to port 8000; its /v1/models marks its own models.
+                if model.get('owned_by') == 'rapid-mlx':
+                    available_models[model_id] = "rapid-mlx"
+                else:
+                    available_models[model_id] = "omlx"
     except Exception as e:
         logging.debug(f"OMLX server not available: {e}")
 
