@@ -1365,6 +1365,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Fluence Inference</summary>
+
+Set `FLUENCE_API_KEY` and use `provider="fluence"` with any `vendor/model` ID from Fluence's public model list (`GET https://api.fluence.cloud/v1/models`, no key needed), for example `openai/gpt-oss-120b` or `deepseek/deepseek-v4-flash`. Requests go to the OpenAI-compatible Base URL `https://api.fluence.cloud/v1`; set `FLUENCE_API_URL` to override it. Keys are created on the [API keys page](https://inference.fluence.cloud/app/keys). See the [docs](https://inference.fluence.cloud/docs).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="openai/gpt-oss-120b", provider="fluence")
+print(response["response"])
+```
+
+</details>
 <details><summary>Straitly</summary>
 
 Set `STRAITLY_API_KEY` and use `provider="straitly"` with a model ID from Straitly's public model list (`GET https://api.straitly.ai/v1/models`, no key needed), for example `deepseek/deepseek-v4-1-flash-1017` (default), `claude-sonnet-5-5`, `gpt-6.1-sol` or `gemini-4-argon`. Requests go to the OpenAI-compatible Base URL `https://api.straitly.ai/v1`; set `STRAITLY_API_URL` to override it. Usage is billed per token; keys are created on the [API keys page](https://straitly.ai/app/keys). See the [docs](https://straitly.ai/docs/quickstart).
