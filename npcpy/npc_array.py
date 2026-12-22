@@ -818,9 +818,17 @@ class GraphExecutor:
             if id(node) in self._cache:
                 continue
 
-            parent_results = [self._cache.get(id(p)) for p in node.parents]
+            result = node.result
+            if result is None:
+                parent_results = [self._cache.get(id(p)) for p in node.parents]
+                result = self._execute_node(node, specs, prompts, parent_results)
 
-            result = self._execute_node(node, specs, prompts, parent_results)
+            if node.op_type in (OpType.FIT, OpType.EVOLVE):
+                # The steps after this one work with the new models. Keep them, so that
+                # another collect() doesn't fit again or evolve a different population.
+                node.result = result
+                specs = result.model_specs
+
             self._cache[id(node)] = result
 
         return self._cache[id(root)]
