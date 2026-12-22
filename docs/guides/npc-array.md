@@ -337,6 +337,8 @@ result = df.with_columns(
 )
 ```
 
+With several models each row gets a list with one response per model. Null rows stay null.
+
 ## Standalone Utilities
 
 Quick helpers that skip the array construction.
