@@ -355,6 +355,44 @@ def search_specstream(query: str, num_results: int = 5, api_key: str = None):
         print(f"SpecStream search failed: {e}")
     return []
 
+def search_tinyfish(query: str, num_results: int = 5, api_key: str = None):
+    """Search the web through TinyFish (https://docs.tinyfish.ai).
+
+    One call returns at most about ten results, whatever num_results asks for.
+    """
+    if api_key is None:
+        api_key = os.environ.get('TINYFISH_API_KEY')
+    if not api_key:
+        print("TinyFish API key not set")
+        return []
+
+    try:
+        response = requests.get(
+            'https://api.search.tinyfish.ai',
+            params={'query': query[:2000]},
+            headers={'X-API-Key': api_key, 'Accept': 'application/json', 'User-Agent': 'npcpy', 'X-TF-Client-Name': 'npcpy'},
+            timeout=30,
+            # A redirect would resend the key header to another host.
+            allow_redirects=False,
+        )
+        if response.status_code == 200:
+            results = []
+            for r in response.json().get('results') or []:
+                url = r.get('url') if isinstance(r, dict) else None
+                if not isinstance(url, str) or not url.startswith(('http://', 'https://')):
+                    continue
+                title, snippet = r.get('title'), r.get('snippet')
+                results.append({
+                    'title': title if isinstance(title, str) and title else url,
+                    'link': url,
+                    'content': snippet if isinstance(snippet, str) else ''
+                })
+            return results[:max(num_results, 0)]
+        print(f"TinyFish search failed ({response.status_code}): {response.text[:200]}")
+    except Exception as e:
+        print(f"TinyFish search failed: {e}")
+    return []
+
 def search_webrouter(query: str, num_results: int = 5, api_key: str = None, backend: str = 'auto'):
     """Search the web through WebRouter (https://github.com/Nimbleway/webrouter).
 
@@ -574,6 +612,9 @@ def search_web(
 
     elif provider == 'specstream':
         results = search_specstream(query, num_results=num_results, api_key=api_key)
+
+    elif provider == 'tinyfish':
+        results = search_tinyfish(query, num_results=num_results, api_key=api_key)
 
     elif provider == 'webrouter' or provider.startswith('webrouter:'):
         backend = provider.partition(':')[2] or 'auto'
