@@ -682,6 +682,28 @@ def test_tinyfish_search_error_status(monkeypatch):
         assert search_tinyfish("python") == []
 
 
+def test_tinyfish_search_never_prints_key(monkeypatch, capsys):
+    """Malformed keys and request errors never echo the key"""
+    from unittest.mock import MagicMock, patch
+    import requests
+    from npcpy.data.web import search_tinyfish
+
+    for bad in ("sk-SECRET\rKEY", "sk-SECRET\nKEY", "sk-SECRÉT", 12345):
+        with patch("npcpy.data.web.requests.get") as get:
+            assert search_tinyfish("python", api_key=bad) == []
+        get.assert_not_called()
+    err = requests.exceptions.InvalidHeader("bad header value: 'sk-SECRET'")
+    with patch("npcpy.data.web.requests.get", side_effect=err):
+        assert search_tinyfish("python", api_key="sk-SECRET") == []
+    assert "SECRET" not in capsys.readouterr().out
+
+    response = MagicMock(status_code=200)
+    response.json.return_value = {"results": []}
+    with patch("npcpy.data.web.requests.get", return_value=response) as get:
+        search_tinyfish("python", api_key="sk-SECRET\n")
+    assert get.call_args.kwargs["headers"]["X-API-Key"] == "sk-SECRET"
+
+
 def test_search_web_tinyfish_provider():
     """search_web routes provider='tinyfish' and formats citations (mocked)"""
     from unittest.mock import patch

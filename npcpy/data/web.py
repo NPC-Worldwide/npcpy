@@ -358,12 +358,18 @@ def search_specstream(query: str, num_results: int = 5, api_key: str = None):
 def search_tinyfish(query: str, num_results: int = 5, api_key: str = None):
     """Search the web through TinyFish (https://docs.tinyfish.ai).
 
-    One call returns at most about ten results, whatever num_results asks for.
+    Sends no location or language, so TinyFish uses its US/English default.
     """
     if api_key is None:
         api_key = os.environ.get('TINYFISH_API_KEY')
+    if isinstance(api_key, str):
+        api_key = api_key.strip()
     if not api_key:
         print("TinyFish API key not set")
+        return []
+    # requests echoes a malformed header value, key included, in its error.
+    if not isinstance(api_key, str) or not all('!' <= c <= '~' for c in api_key):
+        print("TinyFish API key is malformed (expected printable ASCII, no spaces)")
         return []
 
     try:
@@ -390,7 +396,7 @@ def search_tinyfish(query: str, num_results: int = 5, api_key: str = None):
             return results[:max(num_results, 0)]
         print(f"TinyFish search failed ({response.status_code}): {response.text[:200]}")
     except Exception as e:
-        print(f"TinyFish search failed: {e}")
+        print(f"TinyFish search failed: {type(e).__name__}")
     return []
 
 def search_webrouter(query: str, num_results: int = 5, api_key: str = None, backend: str = 'auto'):
