@@ -27,6 +27,7 @@ from typing import (
     TYPE_CHECKING, Literal, Sequence
 )
 from enum import Enum
+from numbers import Number
 import numpy as np
 
 if TYPE_CHECKING:
@@ -1085,7 +1086,7 @@ class GraphExecutor:
             scores = node.params.get("scores", [])
             reduced = self._reduce_best(data, scores, axis)
         elif callable(method):
-            reduced = np.apply_along_axis(method, axis, data)
+            reduced = _apply_along_axis(method, axis, data)
         else:
             raise ValueError(f"Unknown reduce method: {method}")
 
@@ -1104,14 +1105,14 @@ class GraphExecutor:
             counter = Counter(arr)
             return counter.most_common(1)[0][0] if counter else None
 
-        return np.apply_along_axis(vote_fn, axis, data)
+        return _apply_along_axis(vote_fn, axis, data)
 
     def _reduce_concat(self, data: np.ndarray, axis: int) -> np.ndarray:
         """Concatenate strings"""
         def concat_fn(arr):
             return "\n---\n".join(str(x) for x in arr)
 
-        return np.apply_along_axis(concat_fn, axis, data)
+        return _apply_along_axis(concat_fn, axis, data)
 
     def _reduce_consensus(self, data: np.ndarray, axis: int, params: Dict) -> np.ndarray:
         """LLM-based consensus"""
@@ -1128,7 +1129,7 @@ class GraphExecutor:
             response = get_llm_response(prompt, model=model, provider=provider)
             return response.get("response", "")
 
-        return np.apply_along_axis(consensus_fn, axis, data)
+        return _apply_along_axis(consensus_fn, axis, data)
 
     def _reduce_best(self, data: np.ndarray, scores: List[float], axis: int) -> np.ndarray:
         """Select best by score"""
@@ -1249,6 +1250,17 @@ class GraphExecutor:
             model_specs=specs,
             metadata={"operation": "jinx", "jinx_name": jinx_name, **inputs}
         )
+
+def _apply_along_axis(fn: Callable, axis: int, data: np.ndarray) -> np.ndarray:
+    """Like np.apply_along_axis, but without cutting off results.
+
+    np.apply_along_axis uses the dtype of the first result for all of them, so a
+    longer string loses its end and a float after an int loses its decimals.
+    """
+    reduced = np.apply_along_axis(lambda arr: np.array(fn(arr), dtype=object), axis, data)
+    if all(isinstance(value, Number) for value in reduced.flat):
+        return np.array(reduced.tolist())
+    return reduced
 
 def _compute_response_variance(responses: List[str]) -> float:
     """Compute semantic variance across responses"""
