@@ -1291,6 +1291,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>loopling</summary>
+
+Video only. Set [`LOOPLING_API_KEY`](https://loopling.ai/developers/keys) and use `provider="loopling"` in `gen_video` with a video model ID from the [loopling API](https://loopling.ai/developers)'s public model list (`GET https://loopling.ai/v1/models`, no key needed), for example `seedance-2.6-flash` (default), `happywan` or `pixverse-v7`. Each video is billed to your loopling balance.
+
+```python
+from npcpy.llm_funcs import gen_video
+
+result = gen_video("A paper boat drifting down a rainy street", model="seedance-2.6-flash", provider="loopling")
+print(result["output"])
+```
+
+See the [video guide](https://npcpy.readthedocs.io/en/latest/guides/image-audio-video/#loopling) for resolution, length and aspect ratio.
+
+</details>
 <details><summary>MiniMax</summary>
 
 Set `MINIMAX_API_KEY` and use `provider="minimax"`. When no model is configured, `MiniMax-M3.1-Flash` is the default; the model list offers it first, followed by `MiniMax-M4` and `MiniMax-M3`. Explicit saved or custom model IDs remain supported, including legacy IDs. The optional `MINIMAX_API_URL` setting selects the region and compatible protocol; it defaults to the global OpenAI-compatible Base URL.
