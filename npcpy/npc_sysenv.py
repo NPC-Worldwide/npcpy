@@ -928,6 +928,8 @@ def print_and_process_stream_with_markdown(response, model, provider, show=False
 
     try:
         for chunk in response:
+            if isinstance(chunk, dict) and chunk.get("type") == "usage":
+                continue
 
             if provider == "ollama":
 
@@ -969,7 +971,7 @@ def print_and_process_stream_with_markdown(response, model, provider, show=False
                 chunk_content = ''
                 reasoning_content = ''
                 for c in chunk.choices:
-                    if hasattr(c.delta, "reasoning_content"):
+                    if getattr(c.delta, "reasoning_content", None):
                         reasoning_content += c.delta.reasoning_content
 
                 chunk_content += "".join(
@@ -1032,6 +1034,8 @@ def print_and_process_stream(response, model, provider):
         return response 
     try:
         for chunk in response:
+            if isinstance(chunk, dict) and chunk.get("type") == "usage":
+                continue
 
             if provider == "ollama":
 
@@ -1071,7 +1075,7 @@ def print_and_process_stream(response, model, provider):
                 chunk_content = ''
                 reasoning_content = ''
                 for c in chunk.choices:
-                    if hasattr(c.delta, "reasoning_content"):        
+                    if getattr(c.delta, "reasoning_content", None):
                         reasoning_content += c.delta.reasoning_content
 
                 chunk_content += "".join(

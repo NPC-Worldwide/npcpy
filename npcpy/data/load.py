@@ -284,8 +284,12 @@ def load_file_contents(file_path, chunk_size=None):
                 f"Sheet: {name}\n{df.to_string()}" for name, df in sheets.items()
             )
         elif file_ext == 'JSON':
-            data = load_json(file_path)
-            full_content = json.dumps(data, indent=2, ensure_ascii=False)
+            try:
+                data = load_json(file_path)
+                full_content = json.dumps(data, indent=2, ensure_ascii=False)
+            except ValueError:
+                # Not strict JSON (comments, JSON Lines, a BOM): keep the text as it is.
+                full_content = load_txt(file_path)
         elif file_ext in ['TXT', 'MD', 'PY', 'JSX', 'TSX', 'TS', 'JS', 'SQL', 'NPC', 'JINX', 'YAML', 'YML', 'DART', 'JAVA', 'RS', 'TOML', 'CONF']:
             full_content = load_txt(file_path)
         elif file_ext in ['MP3', 'WAV', 'M4A', 'AAC', 'FLAC', 'OGG']:

@@ -30,7 +30,17 @@ def _ollama_turns():
     return "ollama", [[tool_chunk], [text]]
 
 
-@pytest.mark.parametrize("make_turns", [_openai_turns, _ollama_turns])
+def _usage_dict_turns():
+    tool_chunk = NS(choices=[NS(delta=NS(content=None, tool_calls=[
+        NS(index=0, id="t1", type="function", function=NS(name="noop", arguments="{}"))]))],
+        usage=None)
+    usage1 = {"type": "usage", "input_tokens": 100, "output_tokens": 10}
+    text = NS(choices=[NS(delta=NS(content="done", tool_calls=None))], usage=None)
+    usage2 = {"type": "usage", "input_tokens": 150, "output_tokens": 20}
+    return "openai", [[tool_chunk, usage1], [text, usage2]]
+
+
+@pytest.mark.parametrize("make_turns", [_openai_turns, _ollama_turns, _usage_dict_turns])
 def test_create_tool_agent_stream_sums_usage_over_turns(monkeypatch, make_turns):
     provider, turns = make_turns()
     calls = iter(turns)
@@ -94,3 +104,14 @@ def test_agent_run_stream_requests_include_usage_and_sums_usage_dicts(monkeypatc
     assert (usage["input_tokens"], usage["output_tokens"]) == (250, 30)
     assert usage["cost"] == pytest.approx(0.0040)
 
+def test_create_tool_agent_stream_preserves_provider_usage_cost(monkeypatch):
+    text = NS(choices=[NS(delta=NS(content="done", tool_calls=None))], usage=None)
+    usage_chunk = {"type": "usage", "input_tokens": 120, "output_tokens": 45, "cost": 0.0042}
+    monkeypatch.setattr(streaming, "get_llm_response",
+                        lambda *a, **k: {"response": iter([text, usage_chunk]), "usage": {}})
+    cfg = StreamConfig(model="m", provider="openai", messages=[], commandstr="hi")
+    events = list(create_tool_agent_stream(cfg, TOOLS, EXECUTORS))
+    usage = [e for e in events if e.type == "usage"][-1].data
+    assert usage["input_tokens"] == 120
+    assert usage["output_tokens"] == 45
+    assert usage["cost"] == pytest.approx(0.0042)
