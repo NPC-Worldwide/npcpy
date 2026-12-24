@@ -1566,3 +1566,19 @@ MIT License.
 ## Star History
 
 [![Star History Chart](https://star-history.dera.page/svg?repos=npc-worldwide/npcpy&type=Date)](https://star-history.dera.page/#npc-worldwide/npcpy&Date)
+
+### Pixel Router images
+
+Set `PIXELROUTER_API_KEY` to a live key. Each call submits one paid text-to-image job.
+`PIXELROUTER_MAX_USD` defaults to 0.10 per image. Width and height specify the aspect
+ratio. The model decides the final pixel dimensions. Use `auto` or a model ID.
+
+```python
+from npcpy.gen.image_gen import generate_image
+
+image, = generate_image("Alpine lake at sunrise", model="auto", provider="pixelrouter",
+                        width=1280, height=720)
+image.save("lake.png")
+```
+
+Check the job in your account before retrying a timeout. Editing is unsupported.
