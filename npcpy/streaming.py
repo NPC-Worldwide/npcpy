@@ -457,6 +457,7 @@ def create_chat_stream(config: StreamConfig,
                 stream=True,
                 attachments=config.attachments if config.attachments else None,
                 auto_process_tool_calls=False,
+                include_usage=True,
                 **kwargs,
                 **thinking_kwargs,
             )
@@ -480,6 +481,28 @@ def create_chat_stream(config: StreamConfig,
         yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
         return
 
+    usage = response.get('usage', {}) if isinstance(response, dict) else {}
+    input_tokens = usage.get('input_tokens', 0) or 0 if isinstance(usage, dict) else 0
+    output_tokens = usage.get('output_tokens', 0) or 0 if isinstance(usage, dict) else 0
+    provider_cost = usage.get('cost') if isinstance(usage, dict) else None
+
+    def _make_usage_event():
+        if not (input_tokens or output_tokens):
+            return None
+        if provider_cost is not None:
+            cost = provider_cost
+        else:
+            try:
+                from npcpy.gen.response import calculate_cost
+                cost = calculate_cost(model, input_tokens, output_tokens)
+            except Exception:
+                cost = 0
+        return StreamEvent('usage', {
+            'input_tokens': input_tokens,
+            'output_tokens': output_tokens,
+            'cost': cost or 0,
+        })
+
     stream_iter = response
     if isinstance(response, dict):
         for key in ('content', 'text', 'message', 'output'):
@@ -488,16 +511,25 @@ def create_chat_stream(config: StreamConfig,
                 if isinstance(val, dict) and 'content' in val:
                     val = val['content']
                 yield StreamEvent('content_delta', {'content': str(val), 'model': model})
+                usage_event = _make_usage_event()
+                if usage_event is not None:
+                    yield usage_event
                 yield StreamEvent('message_stop', {})
                 return
         stream_iter = response.get('response', response)
         if isinstance(stream_iter, str):
             yield StreamEvent('content_delta', {'content': stream_iter, 'model': model})
+            usage_event = _make_usage_event()
+            if usage_event is not None:
+                yield usage_event
             yield StreamEvent('message_stop', {})
             return
         if isinstance(stream_iter, dict):
             content = stream_iter.get('content', stream_iter.get('output', str(stream_iter)))
             yield StreamEvent('content_delta', {'content': str(content), 'model': model})
+            usage_event = _make_usage_event()
+            if usage_event is not None:
+                yield usage_event
             yield StreamEvent('message_stop', {})
             return
 
@@ -507,16 +539,56 @@ def create_chat_stream(config: StreamConfig,
                 yield StreamEvent('interrupt', {})
                 return
 
+            if isinstance(chunk, dict) and chunk.get('type') == 'usage':
+                inp = chunk.get('input_tokens', 0) or 0
+                out = chunk.get('output_tokens', 0) or 0
+                if inp:
+                    input_tokens = inp
+                if out:
+                    output_tokens = out
+                if chunk.get('cost') is not None:
+                    provider_cost = chunk['cost']
+                continue
+
             content, reasoning, tool_call_deltas = parse_stream_chunk(chunk, model, provider)
 
             if content:
                 yield StreamEvent('content_delta', {'content': content, 'model': model})
             if reasoning:
                 yield StreamEvent('reasoning_delta', {'reasoning': reasoning, 'model': model})
+
+            chunk_usage = getattr(chunk, 'usage', None)
+            if chunk_usage is None and isinstance(chunk, dict):
+                chunk_usage = chunk.get('usage')
+            if chunk_usage:
+                inp = getattr(chunk_usage, 'prompt_tokens', None) or (
+                    chunk_usage.get('prompt_tokens', 0) if isinstance(chunk_usage, dict) else 0
+                )
+                out = getattr(chunk_usage, 'completion_tokens', None) or (
+                    chunk_usage.get('completion_tokens', 0) if isinstance(chunk_usage, dict) else 0
+                )
+                if inp:
+                    input_tokens = inp
+                if out:
+                    output_tokens = out
+            prompt_eval = getattr(chunk, 'prompt_eval_count', None)
+            if prompt_eval is None and isinstance(chunk, dict):
+                prompt_eval = chunk.get('prompt_eval_count')
+            eval_count = getattr(chunk, 'eval_count', None)
+            if eval_count is None and isinstance(chunk, dict):
+                eval_count = chunk.get('eval_count')
+            if prompt_eval:
+                input_tokens = prompt_eval
+            if eval_count:
+                output_tokens = eval_count
     except Exception as e:
         print("Error during chat stream: {}".format(e))
         traceback.print_exc()
         yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
+
+    usage_event = _make_usage_event()
+    if usage_event is not None:
+        yield usage_event
 
     yield StreamEvent('message_stop', {})
 
