@@ -312,6 +312,9 @@ def mutate(spec):
                      config={"temperature": new_temp})
 
 evolved = population.evolve(fitness, mutate_fn=mutate, elite_ratio=0.2)
+
+result = evolved.infer("Write a haiku.").collect()
+result.model_specs  # the evolved configs, one per row of result.data
 ```
 
 ## Polars Integration
