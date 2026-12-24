@@ -197,6 +197,8 @@ def parse_stream_chunk(response_chunk, model: str = "", provider: str = "") -> T
                 continue
             if hasattr(delta, 'content') and delta.content:
                 content += delta.content
+            elif isinstance(getattr(delta, 'refusal', None), str):
+                content += delta.refusal
             if hasattr(delta, 'reasoning_content') and delta.reasoning_content:
                 reasoning += delta.reasoning_content
             if hasattr(delta, 'tool_calls') and delta.tool_calls:
@@ -536,6 +538,8 @@ def create_tool_agent_stream(config: StreamConfig,
     prompt = config.commandstr
     total_input_tokens = 0
     total_output_tokens = 0
+    total_cost = 0.0
+    has_provider_cost = False
 
     kwargs = {}
     if config.params:
@@ -584,6 +588,7 @@ def create_tool_agent_stream(config: StreamConfig,
         usage = llm_response.get('usage', {}) if isinstance(llm_response, dict) else {}
         iter_input_tokens = usage.get('input_tokens', 0) or 0
         iter_output_tokens = usage.get('output_tokens', 0) or 0
+        iter_cost = None
 
         collected_content = ""
         collected_tool_calls = []
@@ -594,6 +599,17 @@ def create_tool_agent_stream(config: StreamConfig,
                 if cancellation_check and cancellation_check():
                     yield StreamEvent('interrupt', {})
                     return
+
+                if isinstance(chunk, dict) and chunk.get('type') == 'usage':
+                    inp = chunk.get('input_tokens', 0) or 0
+                    out = chunk.get('output_tokens', 0) or 0
+                    if inp:
+                        iter_input_tokens = inp
+                    if out:
+                        iter_output_tokens = out
+                    if chunk.get('cost') is not None:
+                        iter_cost = chunk['cost']
+                    continue
 
                 content, reasoning, tc_deltas = parse_stream_chunk(chunk, model, provider)
 
@@ -634,6 +650,9 @@ def create_tool_agent_stream(config: StreamConfig,
 
         total_input_tokens += iter_input_tokens
         total_output_tokens += iter_output_tokens
+        if iter_cost is not None:
+            total_cost += iter_cost
+            has_provider_cost = True
 
         if not collected_tool_calls:
             break
@@ -705,11 +724,14 @@ def create_tool_agent_stream(config: StreamConfig,
         prompt = ""
 
     if total_input_tokens or total_output_tokens:
-        try:
-            from npcpy.gen.response import calculate_cost
-            cost = calculate_cost(model, total_input_tokens, total_output_tokens)
-        except Exception:
-            cost = 0
+        if has_provider_cost:
+            cost = total_cost
+        else:
+            try:
+                from npcpy.gen.response import calculate_cost
+                cost = calculate_cost(model, total_input_tokens, total_output_tokens)
+            except Exception:
+                cost = 0
         yield StreamEvent('usage', {
             'input_tokens': total_input_tokens,
             'output_tokens': total_output_tokens,

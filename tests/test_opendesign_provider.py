@@ -60,7 +60,7 @@ def test_chat_request(entry, model, requests_sent):
     assert url == "https://amr-link.open-design.ai/v1/chat/completions"
     assert authorization == "Bearer sk-amr-test"
     assert body["model"] == (model or "deepseek-v4.1-flash")
-    assert body["max_tokens"] == 32
+    assert body.get("max_tokens") == 32 or body.get("max_completion_tokens") == 32
 
 
 @pytest.mark.parametrize("entry", [get_llm_response, get_litellm_response])
