@@ -90,32 +90,27 @@ def execute_search_command(
 
     """
 
-    search_command = command.split()
-    if any("-p" in s for s in search_command) or any(
-        "--provider" in s for s in search_command
-    ):
-        provider = (
-            search_command[search_command.index("-p") + 1]
-            if "-p" in search_command
-            else search_command[search_command.index("--provider") + 1]
-        )
-    else:
-        provider = None
-    if any("-n" in s for s in search_command) or any(
-        "--num_results" in s for s in search_command
-    ):
-        num_results = (
-            search_command[search_command.index("-n") + 1]
-            if "-n" in search_command
-            else search_command[search_command.index("--num_results") + 1]
-        )
-    else:
-        num_results = 5
-
-    
-    command = command.replace(f"-p {provider}", "").replace(
-        f"--provider {provider}", ""
-    )
+    # Options are words of their own: "low-power" has no "-p" in it
+    words = command.split()
+    options = {}
+    for name, flags in (("provider", ("-p", "--provider")), ("num_results", ("-n", "--num_results"))):
+        for flag in flags:
+            if flag in words[:-1]:
+                position = words.index(flag)
+                options[name] = words[position + 1]
+                del words[position : position + 2]
+    provider = options.get("provider", provider)
+    num_results = 5
+    if "num_results" in options:
+        try:
+            num_results = int(options["num_results"])
+        except ValueError:
+            return {
+                "messages": messages,
+                "output": f"The number of results must be a number, not {options['num_results']!r}.",
+            }
+    if options:
+        command = " ".join(words)
     result = search_web(command, num_results=num_results, provider=provider)
     if messages is None:
         messages = []
