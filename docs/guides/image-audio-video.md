@@ -191,8 +191,8 @@ from npcpy.llm_funcs import gen_video
 ```python
 def gen_video(
     prompt: str,
-    model: str,
-    provider: str,
+    model: str = None,
+    provider: str = None,
     npc: Any = None,
     device: str = "cpu",
     output_path: str = "",
