@@ -97,6 +97,9 @@ def extract_function_info(func: Callable) -> Dict[str, Any]:
         
         if param_name == 'self':
             continue
+        # *args and **kwargs are not arguments that a call can name
+        if param.kind in (param.VAR_POSITIONAL, param.VAR_KEYWORD):
+            continue
             
         
         param_type = type_hints.get(param_name, str)
