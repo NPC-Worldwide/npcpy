@@ -231,7 +231,9 @@ def _iter_inline_agents_md(path: str) -> List[Tuple[str, Dict[str, Any], str]]:
     """Parse an agents.md / AGENTS.md / CLAUDE.md / single .md file into
     (name, frontmatter, body) tuples.
 
-    If the file has H2 headings, each heading defines a separate agent and
+    Frontmatter that names the agent (`name:`) marks the file as one agent's
+    definition, so its H2 headings stay part of that agent's body. Otherwise,
+    if the file has H2 headings, each heading defines a separate agent and
     top-of-file frontmatter applies to all of them. If there are no H2
     headings, the whole file is treated as a single-agent definition with
     its frontmatter + body.
@@ -239,7 +241,10 @@ def _iter_inline_agents_md(path: str) -> List[Tuple[str, Dict[str, Any], str]]:
     raw = _read(path)
     file_fm, rest = _parse_frontmatter(raw)
 
-    has_h2 = any(line.startswith('## ') for line in rest.splitlines())
+    named_single_agent = bool(str(file_fm.get('name') or '').strip())
+    has_h2 = not named_single_agent and any(
+        line.startswith('## ') for line in rest.splitlines()
+    )
     if not has_h2:
         name = file_fm.get('name') or Path(path).stem
         return [(name, file_fm, rest.strip())]
