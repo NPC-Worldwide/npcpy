@@ -32,7 +32,16 @@ def _sanitize(s: str) -> str:
 
 
 def _escape_docstring(s: str) -> str:
-    return s.replace('"""', '"\"\"')
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _literal(value, **kwargs) -> str:
+    """JSON text that is also valid Python for strings, lists and dicts of them.
+
+    Non-ASCII stays as it is: JSON escapes an emoji as two surrogates, which Python
+    reads as two broken characters.
+    """
+    return json.dumps(value, ensure_ascii=False, **kwargs)
 
 
 def _indent(code: str, prefix: str) -> str:
@@ -86,14 +95,13 @@ def _build_tool_function(name: str, jinx) -> str:
 
 def _build_prompt_function(name: str, directive: str, tools: list) -> str:
     py_name = _sanitize(name)
-    directive_escaped = directive.replace('"', '\\"').replace("\n", "\\n")
-    tools_json = json.dumps(tools)
+    tools_json = _literal(tools)
     lines = [
         f'@mcp.prompt(name="use_{py_name}")',
         f"async def use_{py_name}() -> str:",
         f'    """Switch to {name} and use their tools."""',
         f"    team.active_npc = \"{name}\"",
-        f"    directive = \"{directive_escaped}\"",
+        f"    directive = {_literal(directive)}",
         f"    tools = {tools_json}",
         f"    return f\"You are now {{team.active_npc}}.\\n\\n{{directive}}\\n\\nYour tools: {{', '.join(tools)}}\"",
     ]
@@ -124,9 +132,9 @@ def build_project(team_path: str, output_dir: str) -> None:
         for name in sorted(team.npcs.keys())
     ]
 
-    directives_json = json.dumps(npc_directives, indent=4, default=str)
-    tools_map_json = json.dumps(npc_tools, indent=4, default=str)
-    all_tools_json = json.dumps(tool_py_names, indent=4, default=str)
+    directives_json = _literal(npc_directives, indent=4, default=str)
+    tools_map_json = _literal(npc_tools, indent=4, default=str)
+    all_tools_json = _literal(tool_py_names, indent=4, default=str)
 
     lines = [
         "#!/usr/bin/env python3",
