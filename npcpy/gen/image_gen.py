@@ -1,6 +1,10 @@
 import os
 import base64
 import io
+import math
+import re
+import time
+import uuid
 from typing import Union, List, Optional
 
 import PIL
@@ -9,6 +13,94 @@ from PIL import Image
 from litellm import image_generation
 import requests
 from urllib.request import urlopen
+
+
+def _pixelrouter_download(url):
+    """Download a result image from a signed HTTPS URL without credentials."""
+    if not url.startswith("https://"):
+        raise ValueError("Expected an HTTPS image")
+    with requests.get(url, timeout=60, stream=True, allow_redirects=False) as response:
+        if response.status_code != 200:
+            raise ValueError("Image download failed")
+        data = io.BytesIO()
+        for chunk in response.iter_content(65536):
+            if data.tell() + len(chunk) > 32 * 1024**2:
+                raise ValueError("Image exceeds 32 MiB")
+            data.write(chunk)
+        with Image.open(data, formats=["PNG", "JPEG", "WEBP"]) as image:
+            return image.copy()
+
+
+def _generate_image_pixelrouter(prompt, model, width, height, api_key):
+    """Render a single text-to-image result through Pixel Router."""
+    api = "https://pixelrouter.ai/v1"
+    key = api_key or os.getenv("PIXELROUTER_API_KEY", "")
+    if not key.startswith("pr_live_"):
+        raise ValueError("Set PIXELROUTER_API_KEY to a live key")
+    cap = float(os.getenv("PIXELROUTER_MAX_USD", "0.10"))
+    if not math.isfinite(cap) or cap <= 0:
+        raise ValueError("PIXELROUTER_MAX_USD must be positive")
+    body = {"type": "image", "model": model, "prompt": prompt, "max_cost": cap}
+    if width is not None or height is not None:
+        if not width or not height or min(width, height) <= 0:
+            raise ValueError("Provide both width and height as positive integers")
+        divisor = math.gcd(width, height)
+        body["aspect_ratio"] = f"{width // divisor}:{height // divisor}"
+
+    headers = {"Authorization": "Bearer " + key}
+    token = str(uuid.uuid4())
+    job_id = None
+    deadline = time.monotonic() + 900
+    try:
+        response = requests.post(
+            api + "/generations",
+            headers={**headers, "Idempotency-Key": token},
+            json=body,
+            timeout=60,
+            allow_redirects=False,
+        )
+        while True:
+            response.raise_for_status()
+            job = response.json()
+            if not job_id and re.fullmatch(r"live_[a-f0-9-]{36}", job["id"]):
+                job_id = job["id"]
+            if not job_id or job["id"] != job_id or job["sandbox"] is not False:
+                raise ValueError("Unexpected Pixel Router job response")
+            if job["status"] == "completed":
+                if (
+                    job["type"] != "image"
+                    or model not in ("auto", job["model"])
+                    or not 0 <= job["cost_usd"] <= cap
+                ):
+                    raise ValueError("Unexpected completed Pixel Router job")
+                return _pixelrouter_download(job["output"])
+            if job["status"] not in ("pending", "unknown"):
+                raise ValueError(f"Pixel Router job failed with status {job['status']}")
+            delay = max(
+                1,
+                int(
+                    response.headers.get("Retry-After")
+                    or job.get("retry_after_seconds")
+                    or 5
+                ),
+            )
+            if time.monotonic() + delay >= deadline:
+                raise TimeoutError()
+            time.sleep(delay)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError()
+            response = requests.get(
+                api + "/generations/" + job_id,
+                headers=headers,
+                timeout=min(60, remaining),
+                allow_redirects=False,
+            )
+    except Exception:
+        raise RuntimeError(
+            f"Check Pixel Router job {job_id}, request {token} before retrying"
+        ) from None
+
 
 def generate_image_diffusers(
     prompt: str,
@@ -493,11 +585,9 @@ def generate_image(
     all_generated_pil_images = []
 
     if provider == "pixelrouter":
-        from .pixelrouter import render_image
-
         if attachments or n_images != 1 or api_url or custom_model_path:
             raise ValueError("Pixel Router supports a single text-to-image request at its hosted endpoint")
-        all_generated_pil_images.append(render_image(prompt, model or "auto", width, height, api_key))
+        all_generated_pil_images.append(_generate_image_pixelrouter(prompt, model or "auto", width, height, api_key))
     elif provider == "diffusers":
         if attachments:
             raise ValueError("Image editing not supported with diffusers provider")
