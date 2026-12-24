@@ -27,6 +27,7 @@ from typing import (
     TYPE_CHECKING, Literal, Sequence
 )
 from enum import Enum
+from numbers import Number
 import numpy as np
 
 if TYPE_CHECKING:
@@ -818,9 +819,17 @@ class GraphExecutor:
             if id(node) in self._cache:
                 continue
 
-            parent_results = [self._cache.get(id(p)) for p in node.parents]
+            result = node.result
+            if result is None:
+                parent_results = [self._cache.get(id(p)) for p in node.parents]
+                result = self._execute_node(node, specs, prompts, parent_results)
 
-            result = self._execute_node(node, specs, prompts, parent_results)
+            if node.op_type in (OpType.FIT, OpType.EVOLVE):
+                # The steps after this one work with the new models. Keep them, so that
+                # another collect() doesn't fit again or evolve a different population.
+                node.result = result
+                specs = result.model_specs
+
             self._cache[id(node)] = result
 
         return self._cache[id(root)]
@@ -1085,7 +1094,7 @@ class GraphExecutor:
             scores = node.params.get("scores", [])
             reduced = self._reduce_best(data, scores, axis)
         elif callable(method):
-            reduced = np.apply_along_axis(method, axis, data)
+            reduced = _apply_along_axis(method, axis, data)
         else:
             raise ValueError(f"Unknown reduce method: {method}")
 
@@ -1104,14 +1113,14 @@ class GraphExecutor:
             counter = Counter(arr)
             return counter.most_common(1)[0][0] if counter else None
 
-        return np.apply_along_axis(vote_fn, axis, data)
+        return _apply_along_axis(vote_fn, axis, data)
 
     def _reduce_concat(self, data: np.ndarray, axis: int) -> np.ndarray:
         """Concatenate strings"""
         def concat_fn(arr):
             return "\n---\n".join(str(x) for x in arr)
 
-        return np.apply_along_axis(concat_fn, axis, data)
+        return _apply_along_axis(concat_fn, axis, data)
 
     def _reduce_consensus(self, data: np.ndarray, axis: int, params: Dict) -> np.ndarray:
         """LLM-based consensus"""
@@ -1128,7 +1137,7 @@ class GraphExecutor:
             response = get_llm_response(prompt, model=model, provider=provider)
             return response.get("response", "")
 
-        return np.apply_along_axis(consensus_fn, axis, data)
+        return _apply_along_axis(consensus_fn, axis, data)
 
     def _reduce_best(self, data: np.ndarray, scores: List[float], axis: int) -> np.ndarray:
         """Select best by score"""
@@ -1250,6 +1259,17 @@ class GraphExecutor:
             metadata={"operation": "jinx", "jinx_name": jinx_name, **inputs}
         )
 
+def _apply_along_axis(fn: Callable, axis: int, data: np.ndarray) -> np.ndarray:
+    """Like np.apply_along_axis, but without cutting off results.
+
+    np.apply_along_axis uses the dtype of the first result for all of them, so a
+    longer string loses its end and a float after an int loses its decimals.
+    """
+    reduced = np.apply_along_axis(lambda arr: np.array(fn(arr), dtype=object), axis, data)
+    if all(isinstance(value, Number) for value in reduced.flat):
+        return np.array(reduced.tolist())
+    return reduced
+
 def _compute_response_variance(responses: List[str]) -> float:
     """Compute semantic variance across responses"""
     if not responses:
@@ -1293,6 +1313,10 @@ def npc_udf(
         input_col: Polars column expression for input
         **kwargs: Additional operation params
 
+    Returns:
+        Expression with one string per row, or one list of strings (an item for each
+        model) if model_array has several models. Null rows stay null.
+
     Example:
         >>> result = df.with_columns(
         ...     npc_udf('infer', models, pl.col('text')).alias('response')
@@ -1303,8 +1327,14 @@ def npc_udf(
     except ImportError:
         raise ImportError("Polars required for npc_udf. Install with: pip install polars")
 
+    several_models = len(model_array) > 1
+    return_dtype = pl.List(pl.Utf8) if several_models else pl.Utf8
+
     def apply_fn(inputs: pl.Series) -> pl.Series:
-        input_list = inputs.to_list()
+        rows = inputs.to_list()
+        input_list = [row for row in rows if row is not None]
+        if not input_list:
+            return pl.Series([None] * len(rows), dtype=return_dtype)
 
         if operation == "infer":
             result = model_array.infer(input_list, **kwargs).compute()
@@ -1315,10 +1345,14 @@ def npc_udf(
         else:
             raise ValueError(f"Unknown operation: {operation}")
 
-        output = result.flatten() if result.shape[0] == 1 else result.data[:, 0].tolist()
-        return pl.Series(output)
+        output = iter(result.data.T.tolist() if several_models else result.flatten())
+        return pl.Series(
+            [None if row is None else next(output) for row in rows],
+            dtype=return_dtype,
+            strict=False,
+        )
 
-    return input_col.map_elements(apply_fn, return_dtype=pl.Utf8)
+    return input_col.map_batches(apply_fn, return_dtype=return_dtype)
 
 def register_polars_namespace():
     """
