@@ -1365,6 +1365,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Scrokroad</summary>
+
+Set `SCROKROAD_API_KEY` and select `provider="scrokroad"` for chat completions via [Scrokroad](https://scrokroad.com), an OpenAI-compatible API for open-weight models, including uncensored variants (refusal behaviour removed from the weights; use is governed by the [Acceptable Use Policy](https://scrokroad.com/acceptable-use)). The default model is `deepseek-v4.1-flash-uncensored`; other IDs from the model list (`GET https://api.scrokroad.com/v1/models` with your key) include `qwen4-35b-uncensored`, `glm-5.3-flash-uncensored` and `kimi-k3.1-pro`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="scrokroad", model="deepseek-v4.1-flash-uncensored")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.scrokroad.com/v1`; set `SCROKROAD_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Usage is billed per token from prepaid USD credits; see the [docs](https://scrokroad.com/docs) and [models page](https://scrokroad.com/models).
+
+</details>
 <details><summary>Straitly</summary>
 
 Set `STRAITLY_API_KEY` and use `provider="straitly"` with a model ID from Straitly's public model list (`GET https://api.straitly.ai/v1/models`, no key needed), for example `deepseek/deepseek-v4-1-flash-1017` (default), `claude-sonnet-5-5`, `gpt-6.1-sol` or `gemini-4-argon`. Requests go to the OpenAI-compatible Base URL `https://api.straitly.ai/v1`; set `STRAITLY_API_URL` to override it. Usage is billed per token; keys are created on the [API keys page](https://straitly.ai/app/keys). See the [docs](https://straitly.ai/docs/quickstart).
