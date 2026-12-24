@@ -1335,6 +1335,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>OpenDesign Router</summary>
+
+Set `OPENDESIGN_API_KEY` and use `provider="opendesign"` for chat completions via [OpenDesign Router](https://router.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_146&ref=4b178953a6524b95ac151ccc205414e8). The default model is `deepseek-v4.1-flash`; you can pass any supported model ID across 100+ text, coding, and multimodal models, such as `claude-sonnet-5.5`, `gpt-6.2`, `gemini-3.8-flash`, or `glm-5.4`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="opendesign", model="deepseek-v4.1-flash")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://amr-link.open-design.ai/v1`; set `OPENDESIGN_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Create an API key on [OpenDesign Router](https://router.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_146&ref=4b178953a6524b95ac151ccc205414e8) (partner link).
+
+</details>
 <details><summary>Opper</summary>
 
 Set `OPPER_API_KEY` and use `provider="opper"` with any model ID from the [Opper model catalogue](https://opper.ai/models), for example `claude-sonnet-4-6`, `gpt-5.4-mini` or `gemini-3.8-flash`. These pool names route across the providers serving that model; a `provider/model` ID such as `anthropic/claude-sonnet-4-6` pins one route. Requests go to the OpenAI-compatible Base URL `https://api.opper.ai/v3/compat`; set `OPPER_API_URL` to override it. Keys are created at [platform.opper.ai](https://platform.opper.ai).
