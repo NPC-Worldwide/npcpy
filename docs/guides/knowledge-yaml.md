@@ -152,6 +152,8 @@ data = store.load()
 store.save(data)
 ```
 
+`load()` returns an empty store when there is no file yet. If the file exists but can't be parsed, it raises instead, so a later `save()` doesn't replace what is in it.
+
 ### Aggregate across a tree
 
 ```python
@@ -215,7 +217,7 @@ remove_directory(
 
 ## Thread Safety
 
-`KnowledgeStore` uses an `RLock` so concurrent reads and writes to the same `.knowledge.yaml` file are serialized. `KnowledgeIndex` uses a module-level `threading.Lock` for the same purpose. Safe to call from multi-threaded servers.
+`KnowledgeStore` uses one `RLock` per file, shared by every instance in the process, so concurrent reads and writes to the same `.knowledge.yaml` file are serialized. `KnowledgeIndex` uses a module-level `threading.Lock` for the same purpose. Safe to call from multi-threaded servers.
 
 ## Relationship to Knowledge Graphs
 
