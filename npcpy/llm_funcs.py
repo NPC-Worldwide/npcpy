@@ -117,7 +117,7 @@ def gen_video(
     Args:
         prompt (str): The prompt for generating the video.
     Keyword Args:
-        model (str): The model to use for generating the video.
+        model (str): The model to use for generating the video. Required for diffusers.
         provider (str): The provider to use for generating the video (gemini for Veo 3).
         device (str): The device to run the model on ('cpu' or 'cuda').
         negative_prompt (str): What to avoid in the video (Veo 3 only).
@@ -135,24 +135,17 @@ def gen_video(
         return {"output": f"Video generated at {output_path}", "messages": messages}
 
     if provider == "gemini":
-        
-        try:
-            output_path = generate_video_veo3(
-                prompt=prompt,
-                model=model,
-                negative_prompt=negative_prompt,
-                output_path=output_path,
-                api_key=api_key,
-            )
-            return {
-                "output": f"High-fidelity video with synchronized audio generated at {output_path}",
-                "messages": messages
-            }
-        except Exception as e:
-            print(f"Veo 3 generation failed: {e}")
-            print("Falling back to diffusers...")
-            provider = "diffusers"
-            model = None
+        output_path = generate_video_veo3(
+            prompt=prompt,
+            model=model,
+            negative_prompt=negative_prompt,
+            output_path=output_path,
+            api_key=api_key,
+        )
+        return {
+            "output": f"High-fidelity video with synchronized audio generated at {output_path}",
+            "messages": messages
+        }
     
     if provider == "diffusers" or provider is None:
       

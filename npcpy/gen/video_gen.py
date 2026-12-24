@@ -84,12 +84,9 @@ def generate_video_minimax(
     raise TimeoutError("Timed out waiting for MiniMax video generation")
 
 
-DEFAULT_DIFFUSERS_VIDEO_MODEL = "damo-vilab/text-to-video-ms-1.7b"
-
-
 def generate_video_diffusers(
     prompt,
-    model=DEFAULT_DIFFUSERS_VIDEO_MODEL,
+    model,
     npc=None,
     device="cpu",
     output_path="",
@@ -98,6 +95,8 @@ def generate_video_diffusers(
     height=256,
     width=256,
 ):
+    if not model:
+        raise ValueError("No diffusers video model specified. Pass a Hugging Face model ID as model.")
 
     import torch
     from diffusers import DiffusionPipeline, DPMSolverMultistepScheduler
@@ -105,9 +104,8 @@ def generate_video_diffusers(
     import os 
     import cv2
 
-    model_id = model or DEFAULT_DIFFUSERS_VIDEO_MODEL
     pipe = DiffusionPipeline.from_pretrained(
-        model_id, torch_dtype=torch.float32
+        model, torch_dtype=torch.float32
     ).to(device)
     pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config)
 

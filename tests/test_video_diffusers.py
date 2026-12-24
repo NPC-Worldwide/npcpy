@@ -2,6 +2,7 @@ import sys
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from npcpy import llm_funcs, npc_sysenv
 from npcpy.gen.video_gen import generate_video_diffusers
@@ -60,37 +61,33 @@ def test_generate_video_diffusers_uses_requested_model_and_valid_default_device(
     assert calls["device"] == "cpu"
 
 
-def test_generate_video_diffusers_falls_back_to_default_model_when_none(
-    monkeypatch, tmp_path
-):
+@pytest.mark.parametrize("model", [None, ""])
+def test_gen_video_diffusers_requires_a_model(monkeypatch, tmp_path, model):
     calls = {}
     _mock_diffusers_stack(monkeypatch, calls)
     monkeypatch.setattr(npc_sysenv, "get_videos_dir", lambda: str(tmp_path))
 
-    generate_video_diffusers("a cat jumping", model=None, device="cuda")
+    with pytest.raises(ValueError, match="No diffusers video model specified"):
+        llm_funcs.gen_video("a cat jumping", model=model, provider="diffusers")
 
-    assert calls["model_id"] == "damo-vilab/text-to-video-ms-1.7b"
-    assert calls["device"] == "cuda"
+    assert calls == {}
 
 
-def test_gen_video_gemini_fallback_does_not_pass_veo_model_to_diffusers(
-    monkeypatch, tmp_path
-):
+def test_gen_video_gemini_failure_is_raised(monkeypatch, tmp_path):
     calls = {}
     _mock_diffusers_stack(monkeypatch, calls)
-    monkeypatch.setattr(npc_sysenv, "get_videos_dir", lambda: str(tmp_path))
 
     def fail_veo3(**kwargs):
         raise RuntimeError("veo unavailable")
 
     monkeypatch.setattr(llm_funcs, "generate_video_veo3", fail_veo3)
 
-    result = llm_funcs.gen_video(
-        prompt="a cat jumping",
-        model="veo-3.1-generate-preview",
-        provider="gemini",
-        output_path=str(tmp_path / "out.mp4"),
-    )
+    with pytest.raises(RuntimeError, match="veo unavailable"):
+        llm_funcs.gen_video(
+            prompt="a cat jumping",
+            model="veo-3.1-generate-preview",
+            provider="gemini",
+            output_path=str(tmp_path / "out.mp4"),
+        )
 
-    assert "Video generated at" in result["output"]
-    assert calls["model_id"] == "damo-vilab/text-to-video-ms-1.7b"
+    assert calls == {}
