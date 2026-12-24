@@ -911,6 +911,33 @@ def test_execute_search_command_default_provider():
     assert "Citation Links: https://www.python.org/" in out["output"]
 
 
+@pytest.mark.parametrize("command, query, options", [
+    ("low-power cpus", "low-power cpus", {"num_results": 5, "provider": None}),
+    ("python -n 3", "python", {"num_results": 3, "provider": None}),
+    ("-p brave python  news --num_results 2", "python news", {"num_results": 2, "provider": "brave"}),
+    ("python --provider searxng", "python", {"num_results": 5, "provider": "searxng"}),
+])
+def test_execute_search_command_options(command, query, options):
+    from unittest.mock import patch
+    from npcpy.memory.search import execute_search_command
+
+    with patch("npcpy.memory.search.search_web", return_value=["text", "link"]) as search:
+        execute_search_command(command)
+
+    search.assert_called_once_with(query, **options)
+
+
+def test_execute_search_command_invalid_number():
+    from unittest.mock import patch
+    from npcpy.memory.search import execute_search_command
+
+    with patch("npcpy.memory.search.search_web") as search:
+        out = execute_search_command("python -n many")
+
+    search.assert_not_called()
+    assert "'many'" in out["output"]
+
+
 def test_webrouter_extract(monkeypatch):
     """Test WebRouter keyless page extraction and result mapping (mocked)"""
     from types import SimpleNamespace
