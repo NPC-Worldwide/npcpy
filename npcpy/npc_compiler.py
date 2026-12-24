@@ -4068,7 +4068,7 @@ class Agent(NPC):
                     {
                         "id": tc_id,
                         "type": "function",
-                        "function": {"name": name, "arguments": args},
+                        "function": {"name": name, "arguments": json.dumps(args)},
                     }
                     for tc_id, name, args in extracted
                 ],
