@@ -4,6 +4,9 @@ import tempfile
 import sqlite3
 from pathlib import Path
 from npcpy.npc_compiler import NPC, Jinx, Team, initialize_npc_project
+from jinja2.sandbox import SandboxedEnvironment
+from jinja2 import StrictUndefined
+import yaml
 
 
 def test_npc_creation():
@@ -574,3 +577,66 @@ def test_npc_file_jinxes_directory_points_at_sibling_jinxes(tmp_path):
     solo = team.npcs.get("solo")
     assert solo is not None
     assert solo.jinxes_directory == os.path.join(str(team_dir), "jinxes")
+
+
+def test_nested_jinx_receives_wrapper_runtime_inputs():
+    """An inlined engine receives the wrapper's runtime input values."""
+    wrapper = Jinx(jinx_data={
+        "jinx_name": "wrapper",
+        "inputs": ["message"],
+        "steps": [{
+            "name": "call_inner",
+            "engine": "inner",
+            "message": "{{ message }}",
+        }],
+    })
+    inner = Jinx(jinx_data={
+        "jinx_name": "inner",
+        "inputs": ["message"],
+        "steps": [{
+            "name": "inner",
+            "engine": "python",
+            "code": "output = context.get('message', '')",
+        }],
+    })
+    environment = SandboxedEnvironment(undefined=StrictUndefined)
+    inner_callable = lambda **kwargs: yaml.dump(inner._raw_steps)
+    wrapper.render_first_pass(environment, {"inner": inner_callable})
+    result = wrapper.execute({"message": "hello from wrapper"})
+    assert result["output"] == "hello from wrapper"
+
+
+def test_nested_jinx_receives_nested_mapping_inputs():
+    """An inlined engine renders nested dictionary arguments from wrapper inputs."""
+    wrapper = Jinx(jinx_data={
+        "jinx_name": "wrapper",
+        "inputs": ["pane_id", "selector"],
+        "steps": [{
+            "name": "call_inner",
+            "engine": "inner",
+            "config": {
+                "action": "click",
+                "args": {
+                    "paneId": "{{ pane_id }}",
+                    "selector": "{{ selector }}",
+                }
+            }
+        }],
+    })
+    inner = Jinx(jinx_data={
+        "jinx_name": "inner",
+        "steps": [{
+            "name": "inner",
+            "engine": "python",
+            "code": """
+cfg = context.get('config', {})
+args = cfg.get('args', {})
+output = f"{cfg.get('action')}:{args.get('paneId')}:{args.get('selector')}"
+""",
+        }],
+    })
+    environment = SandboxedEnvironment(undefined=StrictUndefined)
+    inner_callable = lambda **kwargs: yaml.dump(inner._raw_steps)
+    wrapper.render_first_pass(environment, {"inner": inner_callable})
+    result = wrapper.execute({"pane_id": "pane-123", "selector": "#btn"})
+    assert result["output"] == "click:pane-123:#btn"
