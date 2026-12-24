@@ -1313,6 +1313,10 @@ def npc_udf(
         input_col: Polars column expression for input
         **kwargs: Additional operation params
 
+    Returns:
+        Expression with one string per row, or one list of strings (an item for each
+        model) if model_array has several models. Null rows stay null.
+
     Example:
         >>> result = df.with_columns(
         ...     npc_udf('infer', models, pl.col('text')).alias('response')
@@ -1323,8 +1327,14 @@ def npc_udf(
     except ImportError:
         raise ImportError("Polars required for npc_udf. Install with: pip install polars")
 
+    several_models = len(model_array) > 1
+    return_dtype = pl.List(pl.Utf8) if several_models else pl.Utf8
+
     def apply_fn(inputs: pl.Series) -> pl.Series:
-        input_list = inputs.to_list()
+        rows = inputs.to_list()
+        input_list = [row for row in rows if row is not None]
+        if not input_list:
+            return pl.Series([None] * len(rows), dtype=return_dtype)
 
         if operation == "infer":
             result = model_array.infer(input_list, **kwargs).compute()
@@ -1335,10 +1345,14 @@ def npc_udf(
         else:
             raise ValueError(f"Unknown operation: {operation}")
 
-        output = result.flatten() if result.shape[0] == 1 else result.data[:, 0].tolist()
-        return pl.Series(output)
+        output = iter(result.data.T.tolist() if several_models else result.flatten())
+        return pl.Series(
+            [None if row is None else next(output) for row in rows],
+            dtype=return_dtype,
+            strict=False,
+        )
 
-    return input_col.map_elements(apply_fn, return_dtype=pl.Utf8)
+    return input_col.map_batches(apply_fn, return_dtype=return_dtype)
 
 def register_polars_namespace():
     """
