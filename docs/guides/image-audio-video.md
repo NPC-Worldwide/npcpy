@@ -191,8 +191,8 @@ from npcpy.llm_funcs import gen_video
 ```python
 def gen_video(
     prompt: str,
-    model: str = None,
-    provider: str = None,
+    model: str,
+    provider: str,
     npc: Any = None,
     device: str = "cpu",
     output_path: str = "",
@@ -212,8 +212,8 @@ Runs a text-to-video model from Hugging Face locally. There is no default, so pa
 ```python
 result = gen_video(
     "A timelapse of flowers blooming",
-    model="damo-vilab/text-to-video-ms-1.7b",
-    provider="diffusers",
+    "damo-vilab/text-to-video-ms-1.7b",
+    "diffusers",
     device="cpu",
     num_frames=25,
     height=256,
