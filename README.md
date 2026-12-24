@@ -1237,6 +1237,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Hopscotch</summary>
+
+Set `HOPSCOTCH_API_KEY` and use `provider="hopscotch"` with a pinned `provider/model` ID from Hopscotch's model list (`GET https://api.hopscotchlabs.ai/v1/models` with your key), for example `z-ai/glm-5.3` (default), `moonshot-kimi/kimi-k3.1-pro` or `anthropic/claude-sonnet-5-5`. IDs keep their provider prefix; a bare ID such as `glm-5.3` is rejected. Hopscotch is an OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Requests go to the OpenAI-compatible Base URL `https://api.hopscotchlabs.ai/v1`; set `HOPSCOTCH_API_URL` to override it. This provider covers chat models. Hopscotch also serves embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but npcpy does not route embeddings to it yet. See the [docs](https://docs.hopscotchlabs.ai/integrations/overview).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="z-ai/glm-5.3", provider="hopscotch")
+print(response["response"])
+```
+
+</details>
 <details><summary>Impact Relay</summary>
 
 Set `IMPACTRELAY_API_KEY` and use `provider="impactrelay"` with a model ID from Impact Relay's public model list (`GET https://api.impact-relay.com/v1/models`, no key needed), for example `gpt-6.1-sol` (default), `claude-sonnet-5-5`, `gemini-3.8-flash` or `grok-4.7`. Requests go to the OpenAI-compatible Base URL `https://api.impact-relay.com/v1`; set `IMPACTRELAY_API_URL` to override it. Usage is prepaid and billed per token; per-model prices are in the model list, and keys are created at [impact-relay.com](https://impact-relay.com). See the [docs](https://impact-relay.com/docs).
