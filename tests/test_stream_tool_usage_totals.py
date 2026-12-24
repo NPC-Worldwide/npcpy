@@ -77,6 +77,33 @@ def test_create_tool_agent_stream_counts_usage_of_non_stream_response(monkeypatc
     assert (usage["input_tokens"], usage["output_tokens"]) == (7, 3)
 
 
+def test_agent_run_stream_requests_include_usage_and_sums_usage_dicts(monkeypatch):
+    from npcpy.npc_compiler import Agent
+    tool_chunk = NS(choices=[NS(delta=NS(content=None, tool_calls=[
+        NS(index=0, id="t1", type="function", function=NS(name="noop", arguments="{}"))]))],
+        usage=None)
+    usage1 = {"type": "usage", "input_tokens": 100, "output_tokens": 10, "cost": 0.0015}
+    text = NS(choices=[NS(delta=NS(content="done", tool_calls=None))], usage=None)
+    usage2 = {"type": "usage", "input_tokens": 150, "output_tokens": 20, "cost": 0.0025}
+    turns = iter([[tool_chunk, usage1], [text, usage2]])
+    tail = [NS(choices=[NS(delta=NS(content="end", tool_calls=None))], usage=None)]
+    seen_include_usage = []
+
+    def fake_get_llm_response(*a, **k):
+        seen_include_usage.append(k.get("include_usage"))
+        return {"response": iter(next(turns, tail)), "usage": {}}
+
+    monkeypatch.setattr(llm_funcs, "get_llm_response", fake_get_llm_response)
+    monkeypatch.setattr(streaming, "resolve_npc_tools", lambda *a, **k: (TOOLS, EXECUTORS))
+    agent = Agent(name="a", primary_directive="d", model="m", provider="openai")
+    events = list(agent.run_stream("hi"))
+    assert seen_include_usage and all(flag is True for flag in seen_include_usage)
+    usage_events = [e for e in events if isinstance(e, dict) and e.get("type") == "usage"]
+    assert usage_events
+    usage = usage_events[-1]
+    assert (usage["input_tokens"], usage["output_tokens"]) == (250, 30)
+    assert usage["cost"] == pytest.approx(0.0040)
+
 def test_create_tool_agent_stream_preserves_provider_usage_cost(monkeypatch):
     text = NS(choices=[NS(delta=NS(content="done", tool_calls=None))], usage=None)
     usage_chunk = {"type": "usage", "input_tokens": 120, "output_tokens": 45, "cost": 0.0042}
