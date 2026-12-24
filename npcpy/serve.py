@@ -5183,6 +5183,8 @@ def stream():
                                         })
                         if chunk_content:
                             collected_content += chunk_content
+                        if reasoning_content:
+                            collected_reasoning += reasoning_content
                         created_at = getattr(response_chunk, "created_at", None) or (response_chunk.get("created_at") if hasattr(response_chunk, "get") else None)
                         model_name = getattr(response_chunk, "model", None) or (response_chunk.get("model") if hasattr(response_chunk, "get") else model)
                         msg_role = getattr(msg, "role", None) or (msg.get("role") if hasattr(msg, "get") else "assistant")
@@ -5208,10 +5210,18 @@ def stream():
                     elif hasattr(response_chunk, "choices") and response_chunk.choices:
                         delta = response_chunk.choices[0].delta
                         delta_reasoning = getattr(delta, "reasoning_content", None)
+                        delta_content = getattr(delta, "content", None)
                         if delta_reasoning:
                             collected_reasoning += delta_reasoning
-                        if hasattr(delta, "content") and delta.content:
-                            collected_content += delta.content
+                        if delta_content:
+                            collected_content += delta_content
+                        if delta_content or delta_reasoning:
+                            delta_payload = {
+                                "content": delta_content or "",
+                                "role": "assistant",
+                            }
+                            if delta_reasoning:
+                                delta_payload["reasoning_content"] = delta_reasoning
                             chunk_data = {
                                 "id": getattr(response_chunk, "id", None),
                                 "object": getattr(response_chunk, "object", None),
@@ -5220,10 +5230,7 @@ def stream():
                                 "choices": [
                                     {
                                         "index": 0,
-                                        "delta": {
-                                            "content": delta.content,
-                                            "role": "assistant"
-                                        },
+                                        "delta": delta_payload,
                                         "finish_reason": None
                                     }
                                 ]
