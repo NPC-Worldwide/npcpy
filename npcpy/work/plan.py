@@ -138,7 +138,7 @@ def job_is_active(job_name,
         return r.returncode == 0
     r = subprocess.run(['crontab', '-l'], capture_output=True, text=True)
     if r.returncode == 0:
-        return any(_cron_tag(job_name, cron_tag_prefix=cron_tag_prefix) in l for l in r.stdout.splitlines())
+        return any(_is_crontab_entry(l, job_name, cron_tag_prefix) for l in r.stdout.splitlines())
     return False
 
 def job_status(job_name,
@@ -213,10 +213,18 @@ def _unschedule_launchd(job_name, launchd_prefix='com.job.'):
         return True, 'Removed "' + job_name + '"'
     return False, 'Job "' + job_name + '" not found.'
 
+def _is_crontab_entry(line, job_name, cron_tag_prefix='# job:'):
+    """Whether *line* is the entry of *job_name*, not of a job whose name starts with it."""
+    _, tag, name = line.partition(cron_tag_prefix)
+    return bool(tag) and name.strip() == job_name
+
+
 def _schedule_crontab(script_path, schedule, job_name, log_path,
                       cron_tag_prefix='# job:'):
     r = subprocess.run(['crontab', '-l'], capture_output=True, text=True)
     existing = r.stdout if r.returncode == 0 else ''
+    # Scheduling a job again changes its schedule, as Task Scheduler does.
+    existing = '\n'.join(l for l in existing.splitlines() if not _is_crontab_entry(l, job_name, cron_tag_prefix))
     entry = schedule + ' ' + script_path + ' >> ' + log_path + ' 2>&1 ' + _cron_tag(job_name, cron_tag_prefix=cron_tag_prefix)
     new_crontab = existing.rstrip('\n') + '\n' + entry + '\n'
     p = subprocess.run(['crontab', '-'], input=new_crontab, capture_output=True, text=True)
@@ -227,8 +235,7 @@ def _schedule_crontab(script_path, schedule, job_name, log_path,
 def _unschedule_crontab(job_name, cron_tag_prefix='# job:'):
     r = subprocess.run(['crontab', '-l'], capture_output=True, text=True)
     if r.returncode == 0:
-        tag = _cron_tag(job_name, cron_tag_prefix=cron_tag_prefix)
-        lines = [l for l in r.stdout.splitlines() if tag not in l]
+        lines = [l for l in r.stdout.splitlines() if not _is_crontab_entry(l, job_name, cron_tag_prefix)]
         p = subprocess.run(['crontab', '-'], input='\n'.join(lines) + '\n', capture_output=True, text=True)
         if p.returncode == 0:
             return True, 'Removed "' + job_name + '"'
