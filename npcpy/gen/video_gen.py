@@ -88,13 +88,15 @@ def generate_video_diffusers(
     prompt,
     model,
     npc=None,
-    device="gpu",
+    device="cpu",
     output_path="",
     num_inference_steps=5,
     num_frames=25,
     height=256,
     width=256,
 ):
+    if not model:
+        raise ValueError("No diffusers video model specified. Pass a Hugging Face model ID as model.")
 
     import torch
     from diffusers import DiffusionPipeline, DPMSolverMultistepScheduler
@@ -102,9 +104,8 @@ def generate_video_diffusers(
     import os 
     import cv2
 
-    
     pipe = DiffusionPipeline.from_pretrained(
-        "damo-vilab/text-to-video-ms-1.7b", torch_dtype=torch.float32
+        model, torch_dtype=torch.float32
     ).to(device)
     pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config)
 

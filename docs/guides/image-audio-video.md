@@ -207,12 +207,13 @@ def gen_video(
 
 ### Diffusers Backend
 
-Uses the `damo-vilab/text-to-video-ms-1.7b` model by default.
+Runs a text-to-video model from Hugging Face locally. There is no default, so pass the model ID as `model`.
 
 ```python
 result = gen_video(
     "A timelapse of flowers blooming",
-    provider="diffusers",
+    "damo-vilab/text-to-video-ms-1.7b",
+    "diffusers",
     device="cpu",
     num_frames=25,
     height=256,
