@@ -1379,6 +1379,15 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Fluence Inference</summary>
+
+Set `FLUENCE_API_KEY` and use `provider="fluence"` with any `vendor/model` ID from Fluence's public model list (`GET https://api.fluence.cloud/v1/models`, no key needed), for example `openai/gpt-oss-120b` or `deepseek/deepseek-v4-flash`. Requests go to the OpenAI-compatible Base URL `https://api.fluence.cloud/v1`; set `FLUENCE_API_URL` to override it. Keys are created on the [API keys page](https://inference.fluence.cloud/app/keys). See the [docs](https://inference.fluence.cloud/docs).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="openai/gpt-oss-120b", provider="fluence")
+print(response["response"])
+```
+
 <details><summary>Scrokroad</summary>
 
 Set `SCROKROAD_API_KEY` and select `provider="scrokroad"` for chat completions via [Scrokroad](https://scrokroad.com), an OpenAI-compatible API for open-weight models, including uncensored variants (refusal behaviour removed from the weights; use is governed by the [Acceptable Use Policy](https://scrokroad.com/acceptable-use)). The default model is `deepseek-v4.1-flash-uncensored`; other IDs from the model list (`GET https://api.scrokroad.com/v1/models` with your key) include `qwen4-35b-uncensored`, `glm-5.3-flash-uncensored` and `kimi-k3.1-pro`.

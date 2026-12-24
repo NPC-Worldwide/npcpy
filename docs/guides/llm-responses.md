@@ -204,6 +204,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `cheapaimodel` | `deepseek-v4-1-flash` | [cheapaimodel](https://cheapaimodel.ai/?utm_source=npcpy) OpenAI-compatible API for open-weight models (DeepSeek, GLM, Kimi) and Grok, billed per token from a prepaid USD balance; requires `CHEAPAIMODEL_API_KEY`, optional `CHEAPAIMODEL_API_URL` override |
 | `cheaperinference` | `gpt-5.4-mini` | [Cheaper Inference](https://cheaperinference.com) OpenAI-compatible gateway; requires `CHEAPER_INFERENCE_API_KEY` |
 | `cloudgpu` | `deepseek-v4.1-flash` | [CloudGPU](https://cloudgpu.app/api/docs?utm_source=github&utm_medium=referral&utm_campaign=202611_seg06_indiedev&utm_content=github_npcpy_provider) OpenAI-compatible API for open models; requires `CLOUDGPU_API_KEY`, optional `CLOUDGPU_API_URL` override |
+| `fluence` | `openai/gpt-oss-120b` | [Fluence Inference](https://inference.fluence.cloud) OpenAI-compatible API for open-weight and frontier models; requires `FLUENCE_API_KEY`, optional `FLUENCE_API_URL` override |
 | `deepseek` | `deepseek-chat`, `deepseek-reasoner` | Requires `DEEPSEEK_API_KEY` |
 | `gemini` | `gemini-2.0-flash` | Requires `GEMINI_API_KEY` |
 | `impactrelay` | `gpt-6.1-sol` | [Impact Relay](https://impact-relay.com) prepaid OpenAI-compatible gateway for GPT, Claude, Gemini and Grok models under plain model IDs such as `claude-sonnet-5-5` or `gemini-3.8-flash`; requires `IMPACTRELAY_API_KEY`, optional `IMPACTRELAY_API_URL` override |

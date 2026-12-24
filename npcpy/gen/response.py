@@ -2843,6 +2843,10 @@ def get_litellm_response(
         api_url = api_url or os.environ.get("RUNCRATE_API_URL") or "https://api.runcrate.ai/v1"
         api_key = api_key or os.environ.get("RUNCRATE_API_KEY")
         provider = "openai"
+    elif provider == 'fluence':
+        api_url = api_url or os.environ.get("FLUENCE_API_URL") or "https://api.fluence.cloud/v1"
+        api_key = api_key or os.environ.get("FLUENCE_API_KEY")
+        provider = "openai"
     elif provider == 'cloudgpu':
         api_url = api_url or os.environ.get("CLOUDGPU_API_URL") or "https://cloudgpu.app/v1"
         api_key = api_key or os.environ.get("CLOUDGPU_API_KEY")
