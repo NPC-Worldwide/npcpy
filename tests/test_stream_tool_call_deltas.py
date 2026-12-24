@@ -32,6 +32,19 @@ def test_parallel_calls_without_index_stay_separate():
     assert collected[1]["function"] == {"name": "open", "arguments": '{"url": "b"}'}
 
 
+def test_interleaved_calls_without_index_resume_by_id():
+    collected = []
+    accumulate_tool_call_deltas(collected, [
+        delta(None, "call_a", "search", '{"q":'),
+        delta(None, "call_b", "open", "{}"),
+        delta(None, "call_a", None, '"x"}'),
+    ])
+
+    assert [tc["id"] for tc in collected] == ["call_a", "call_b"]
+    assert collected[0]["function"] == {"name": "search", "arguments": '{"q":"x"}'}
+    assert collected[1]["function"] == {"name": "open", "arguments": "{}"}
+
+
 def test_chunked_call_without_index_continues_the_last_call():
     collected = []
     accumulate_tool_call_deltas(collected, [delta(None, "call_a", "search", '{"q":')])

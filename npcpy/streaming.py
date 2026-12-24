@@ -384,9 +384,9 @@ def tool_call_slot(collected: list, tc_delta) -> int:
     """Position in ``collected`` a streamed tool_call delta belongs to.
 
     Most providers number their tool calls with ``index``. Some
-    OpenAI-compatible endpoints send ``index=None``: a delta then opens a new
-    call when it carries an id different from the last call's, or a name after
-    the last call already has one; any other delta continues the last call.
+    OpenAI-compatible endpoints send ``index=None``. Resume a known call by id
+    even if another call has since started. Otherwise use the last call's
+    id and function name to decide whether to open a new call.
     """
     idx = _delta_field(tc_delta, 'index')
     if idx is not None:
@@ -395,6 +395,10 @@ def tool_call_slot(collected: list, tc_delta) -> int:
         return 0
     last = collected[-1]
     new_id = _delta_field(tc_delta, 'id')
+    if new_id:
+        for i, call in enumerate(collected):
+            if call['id'] == new_id:
+                return i
     fn = _delta_field(tc_delta, 'function')
     name = _delta_field(fn, 'name') if fn else None
     if new_id and last['id'] and new_id != last['id']:
