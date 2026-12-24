@@ -75,7 +75,8 @@ def clean_messages_for_llm(messages: List[dict]) -> List[dict]:
     """Remove orphaned tool_calls and tool results from message history.
 
     Tool call messages without matching tool results (and vice versa) cause
-    API errors with OpenAI-compatible providers.  This function strips them.
+    API errors with OpenAI-compatible providers.  This function strips them, and
+    the assistant messages that are empty without them.
     """
     if messages is None:
         return []
@@ -109,6 +110,10 @@ def clean_messages_for_llm(messages: List[dict]) -> List[dict]:
                     clean_msg['tool_calls'] = valid_tcs
                 else:
                     clean_msg.pop('tool_calls', None)
+                    # Only its tool calls had anything to say, and providers
+                    # reject an assistant message without content.
+                    if not clean_msg.get('content'):
+                        continue
             cleaned.append(clean_msg)
             continue
         cleaned.append(msg)
