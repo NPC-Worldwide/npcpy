@@ -28,8 +28,11 @@ ATLARA_DEFAULT_MODEL = "DeepSeek-V4.1-Flash"
 INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
 NODECODE_DEFAULT_MODEL = "nodecode-cyber-v1"
 AIRUB_DEFAULT_MODEL = "claude-sonnet-5-5"
+HOPSCOTCH_DEFAULT_MODEL = "z-ai/glm-5.3"
 KUNAVO_DEFAULT_MODEL = "claude-haiku-4-5"
 BF16_DEFAULT_MODEL = "bf16/auto"
+OPENDESIGN_DEFAULT_MODEL = "deepseek-v4.1-flash"
+SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -73,6 +76,24 @@ def resolve_bf16_settings(model=None, api_url=None, api_key=None):
         model or BF16_DEFAULT_MODEL,
         api_url or os.environ.get("BF16_API_URL") or "https://api.bf16.ai/v1",
         api_key or os.environ.get("BF16_API_KEY"),
+    )
+
+
+def resolve_opendesign_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or OPENDESIGN_DEFAULT_MODEL,
+        api_url or os.environ.get("OPENDESIGN_API_URL") or "https://amr-link.open-design.ai/v1",
+        api_key or os.environ.get("OPENDESIGN_API_KEY"),
+    )
+
+
+def resolve_scrokroad_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or SCROKROAD_DEFAULT_MODEL,
+        api_url or os.environ.get("SCROKROAD_API_URL") or "https://api.scrokroad.com/v1",
+        api_key or os.environ.get("SCROKROAD_API_KEY"),
     )
 
 
@@ -589,7 +610,11 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
             data = response.json()
             for model in data.get('data', []):
                 model_id = model.get('id', model.get('name', 'unknown'))
-                available_models[model_id] = "omlx"
+                # Rapid-MLX also defaults to port 8000; its /v1/models marks its own models.
+                if model.get('owned_by') == 'rapid-mlx':
+                    available_models[model_id] = "rapid-mlx"
+                else:
+                    available_models[model_id] = "omlx"
     except Exception as e:
         logging.debug(f"OMLX server not available: {e}")
 
@@ -928,6 +953,8 @@ def print_and_process_stream_with_markdown(response, model, provider, show=False
 
     try:
         for chunk in response:
+            if isinstance(chunk, dict) and chunk.get("type") == "usage":
+                continue
 
             if provider == "ollama":
 
@@ -969,7 +996,7 @@ def print_and_process_stream_with_markdown(response, model, provider, show=False
                 chunk_content = ''
                 reasoning_content = ''
                 for c in chunk.choices:
-                    if hasattr(c.delta, "reasoning_content"):
+                    if getattr(c.delta, "reasoning_content", None):
                         reasoning_content += c.delta.reasoning_content
 
                 chunk_content += "".join(
@@ -1032,6 +1059,8 @@ def print_and_process_stream(response, model, provider):
         return response 
     try:
         for chunk in response:
+            if isinstance(chunk, dict) and chunk.get("type") == "usage":
+                continue
 
             if provider == "ollama":
 
@@ -1071,7 +1100,7 @@ def print_and_process_stream(response, model, provider):
                 chunk_content = ''
                 reasoning_content = ''
                 for c in chunk.choices:
-                    if hasattr(c.delta, "reasoning_content"):        
+                    if getattr(c.delta, "reasoning_content", None):
                         reasoning_content += c.delta.reasoning_content
 
                 chunk_content += "".join(

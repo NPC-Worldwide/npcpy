@@ -27,8 +27,11 @@ from npcpy.npc_sysenv import (
     INFER_DEFAULT_MODEL,
     NODECODE_DEFAULT_MODEL,
     AIRUB_DEFAULT_MODEL,
+    HOPSCOTCH_DEFAULT_MODEL,
     resolve_kunavo_settings,
     resolve_bf16_settings,
+    resolve_opendesign_settings,
+    resolve_scrokroad_settings,
 )
 
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
@@ -234,6 +237,38 @@ def resolve_model_provider(
         npc = None
     if getattr(team, "provider", None) == "bf16":
         team = None
+    if provider == "opendesign" or (provider is None and p == "opendesign"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "opendesign":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_opendesign_settings(model, api_url, api_key)
+        return m, "opendesign", a_url, a_key
+    # Switching away from opendesign must not carry its key or URL into a different run.
+    if p == "opendesign":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "opendesign":
+        npc = None
+    if getattr(team, "provider", None) == "opendesign":
+        team = None
+    if provider == "scrokroad" or (provider is None and p == "scrokroad"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "scrokroad":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_scrokroad_settings(model, api_url, api_key)
+        return m, "scrokroad", a_url, a_key
+    # Switching away from Scrokroad must not carry its key or URL into a different run.
+    if p == "scrokroad":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "scrokroad":
+        npc = None
+    if getattr(team, "provider", None) == "scrokroad":
+        team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
         a_url = npc.api_url
     if a_url is None and team is not None and getattr(team, 'api_url', None) is not None:
@@ -266,6 +301,9 @@ def resolve_model_provider(
     if p == "runcrate":
         a_url = a_url or os.environ.get("RUNCRATE_API_URL") or "https://api.runcrate.ai/v1"
         a_key = a_key or os.environ.get("RUNCRATE_API_KEY")
+    if p == "fluence":
+        a_url = a_url or os.environ.get("FLUENCE_API_URL") or "https://api.fluence.cloud/v1"
+        a_key = a_key or os.environ.get("FLUENCE_API_KEY")
     if p == "cloudgpu":
         a_url = a_url or os.environ.get("CLOUDGPU_API_URL") or "https://cloudgpu.app/v1"
         a_key = a_key or os.environ.get("CLOUDGPU_API_KEY")
@@ -343,6 +381,11 @@ def resolve_model_provider(
             m = AIRUB_DEFAULT_MODEL
         a_url = a_url or os.environ.get("AIRUB_API_URL") or "https://api.airub.ru/v1"
         a_key = a_key or os.environ.get("AIRUB_API_KEY")
+    if p == "hopscotch":
+        if m is None:
+            m = HOPSCOTCH_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("HOPSCOTCH_API_URL") or "https://api.hopscotchlabs.ai/v1"
+        a_key = a_key or os.environ.get("HOPSCOTCH_API_KEY")
     return m, p, a_url, a_key
 
 

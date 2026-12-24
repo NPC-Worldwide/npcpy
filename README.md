@@ -1237,6 +1237,16 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Hopscotch</summary>
+
+Set `HOPSCOTCH_API_KEY` and use `provider="hopscotch"` with a pinned `provider/model` ID from Hopscotch's model list (`GET https://api.hopscotchlabs.ai/v1/models` with your key), for example `z-ai/glm-5.3` (default), `moonshot-kimi/kimi-k3.1-pro` or `anthropic/claude-sonnet-5-5`. IDs keep their provider prefix; a bare ID such as `glm-5.3` is rejected. Hopscotch is an OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Requests go to the OpenAI-compatible Base URL `https://api.hopscotchlabs.ai/v1`; set `HOPSCOTCH_API_URL` to override it. This provider covers chat models. Hopscotch also serves embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but npcpy does not route embeddings to it yet. See the [docs](https://docs.hopscotchlabs.ai/integrations/overview).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="z-ai/glm-5.3", provider="hopscotch")
+print(response["response"])
+```
+
+</details>
 <details><summary>Impact Relay</summary>
 
 Set `IMPACTRELAY_API_KEY` and use `provider="impactrelay"` with a model ID from Impact Relay's public model list (`GET https://api.impact-relay.com/v1/models`, no key needed), for example `gpt-6.1-sol` (default), `claude-sonnet-5-5`, `gemini-3.8-flash` or `grok-4.7`. Requests go to the OpenAI-compatible Base URL `https://api.impact-relay.com/v1`; set `IMPACTRELAY_API_URL` to override it. Usage is prepaid and billed per token; per-model prices are in the model list, and keys are created at [impact-relay.com](https://impact-relay.com). See the [docs](https://impact-relay.com/docs).
@@ -1335,6 +1345,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>OpenDesign Router</summary>
+
+Set `OPENDESIGN_API_KEY` and use `provider="opendesign"` for chat completions via [OpenDesign Router](https://router.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_146&ref=4b178953a6524b95ac151ccc205414e8). The default model is `deepseek-v4.1-flash`; you can pass any supported model ID across 100+ text, coding, and multimodal models, such as `claude-sonnet-5.5`, `gpt-6.2`, `gemini-3.8-flash`, or `glm-5.4`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="opendesign", model="deepseek-v4.1-flash")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://amr-link.open-design.ai/v1`; set `OPENDESIGN_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Create an API key on [OpenDesign Router](https://router.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_146&ref=4b178953a6524b95ac151ccc205414e8) (partner link).
+
+</details>
 <details><summary>Opper</summary>
 
 Set `OPPER_API_KEY` and use `provider="opper"` with any model ID from the [Opper model catalogue](https://opper.ai/models), for example `claude-sonnet-4-6`, `gpt-5.4-mini` or `gemini-3.8-flash`. These pool names route across the providers serving that model; a `provider/model` ID such as `anthropic/claude-sonnet-4-6` pins one route. Requests go to the OpenAI-compatible Base URL `https://api.opper.ai/v3/compat`; set `OPPER_API_URL` to override it. Keys are created at [platform.opper.ai](https://platform.opper.ai).
@@ -1363,6 +1387,29 @@ Set `RUNCRATE_API_KEY` and use `provider="runcrate"` with any `vendor/model` ID 
 response = get_llm_response("Say hello in one short sentence.", model="deepseek-ai/DeepSeek-V4.1-Flash", provider="runcrate")
 print(response["response"])
 ```
+
+</details>
+<details><summary>Fluence Inference</summary>
+
+Set `FLUENCE_API_KEY` and use `provider="fluence"` with any `vendor/model` ID from Fluence's public model list (`GET https://api.fluence.cloud/v1/models`, no key needed), for example `openai/gpt-oss-120b` or `deepseek/deepseek-v4-flash`. Requests go to the OpenAI-compatible Base URL `https://api.fluence.cloud/v1`; set `FLUENCE_API_URL` to override it. Keys are created on the [API keys page](https://inference.fluence.cloud/app/keys). See the [docs](https://inference.fluence.cloud/docs).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="openai/gpt-oss-120b", provider="fluence")
+print(response["response"])
+```
+
+<details><summary>Scrokroad</summary>
+
+Set `SCROKROAD_API_KEY` and select `provider="scrokroad"` for chat completions via [Scrokroad](https://scrokroad.com), an OpenAI-compatible API for open-weight models, including uncensored variants (refusal behaviour removed from the weights; use is governed by the [Acceptable Use Policy](https://scrokroad.com/acceptable-use)). The default model is `deepseek-v4.1-flash-uncensored`; other IDs from the model list (`GET https://api.scrokroad.com/v1/models` with your key) include `qwen4-35b-uncensored`, `glm-5.3-flash-uncensored` and `kimi-k3.1-pro`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="scrokroad", model="deepseek-v4.1-flash-uncensored")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.scrokroad.com/v1`; set `SCROKROAD_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Usage is billed per token from prepaid USD credits; see the [docs](https://scrokroad.com/docs) and [models page](https://scrokroad.com/models).
 
 </details>
 <details><summary>Straitly</summary>

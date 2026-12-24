@@ -3,8 +3,9 @@ from pydantic import BaseModel
 from npcpy.data.image import compress_image
 from npcpy.npc_sysenv import (
     get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS,
-    INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL,
+    INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL, HOPSCOTCH_DEFAULT_MODEL,
     resolve_kunavo_settings, resolve_bf16_settings,
+    resolve_opendesign_settings, resolve_scrokroad_settings,
 )
 import base64
 import json
@@ -2654,6 +2655,8 @@ def get_litellm_response(
             "straitly": "deepseek/deepseek-v4-1-flash-1017",
         }
         model = _provider_default_models.get(provider, model)
+    if not model and provider == "hopscotch":
+        model = HOPSCOTCH_DEFAULT_MODEL
     if provider == "kunavo":
         model, api_url, api_key = resolve_kunavo_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
@@ -2663,6 +2666,16 @@ def get_litellm_response(
         model, api_url, api_key = resolve_bf16_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("bf16.ai requires BF16_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "opendesign":
+        model, api_url, api_key = resolve_opendesign_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("OpenDesign Router requires OPENDESIGN_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "scrokroad":
+        model, api_url, api_key = resolve_scrokroad_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Scrokroad requires SCROKROAD_API_KEY or an explicit api_key.")
         provider = "openai"
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")
@@ -2793,6 +2806,12 @@ def get_litellm_response(
         api_key = api_key or "omlx"
         if 'timeout' not in kwargs:
             kwargs['timeout'] = 300
+    elif provider == 'rapid-mlx':
+        api_url = api_url or "http://127.0.0.1:8000/v1"
+        provider = "openai"
+        api_key = api_key or "rapid-mlx"
+        if 'timeout' not in kwargs:
+            kwargs['timeout'] = 300
     elif provider == 'minimax':
         api_url = api_url or os.environ.get("MINIMAX_API_URL") or "https://api.minimax.io/v1"
         api_key = api_key or os.environ.get("MINIMAX_API_KEY")
@@ -2825,6 +2844,10 @@ def get_litellm_response(
     elif provider == 'runcrate':
         api_url = api_url or os.environ.get("RUNCRATE_API_URL") or "https://api.runcrate.ai/v1"
         api_key = api_key or os.environ.get("RUNCRATE_API_KEY")
+        provider = "openai"
+    elif provider == 'fluence':
+        api_url = api_url or os.environ.get("FLUENCE_API_URL") or "https://api.fluence.cloud/v1"
+        api_key = api_key or os.environ.get("FLUENCE_API_KEY")
         provider = "openai"
     elif provider == 'cloudgpu':
         api_url = api_url or os.environ.get("CLOUDGPU_API_URL") or "https://cloudgpu.app/v1"
@@ -2930,6 +2953,13 @@ def get_litellm_response(
         api_key = api_key or os.environ.get("AIRUB_API_KEY")
         if not api_key:
             raise ValueError("airub requires AIRUB_API_KEY or an explicit api_key.")
+        provider = "openai"
+    elif provider == 'hopscotch':
+        model = model or HOPSCOTCH_DEFAULT_MODEL
+        api_url = api_url or os.environ.get("HOPSCOTCH_API_URL") or "https://api.hopscotchlabs.ai/v1"
+        api_key = api_key or os.environ.get("HOPSCOTCH_API_KEY")
+        if not api_key:
+            raise ValueError("Hopscotch requires HOPSCOTCH_API_KEY or an explicit api_key.")
         provider = "openai"
 
     if attachments:
@@ -3192,67 +3222,59 @@ def get_litellm_response(
             _attach_raw_usage_snoop(resp, raw_provider_usage)
             def _usage_aware_stream():
                 final_usage_yielded = False
-                closing = False
-                try:
-                    for chunk in original_resp:
-                        collected_chunks.append(chunk)
-                        # Some providers emit a final chunk with usage but empty choices.
-                        usage = getattr(chunk, 'usage', None)
-                        if usage is None and isinstance(chunk, dict):
-                            usage = chunk.get('usage')
-                        if usage:
-                            final_usage_yielded = True
-                        yield chunk
-                except GeneratorExit:
-                    closing = True
-                    raise
-                finally:
-                    if closing:
-                        return
-                    raw_cost = raw_provider_usage.get("cost")
-                    if raw_cost is not None:
+                for chunk in original_resp:
+                    collected_chunks.append(chunk)
+                    # Some providers emit a final chunk with usage but empty choices.
+                    usage = getattr(chunk, 'usage', None)
+                    if usage is None and isinstance(chunk, dict):
+                        usage = chunk.get('usage')
+                    if usage:
+                        final_usage_yielded = True
+                    yield chunk
+                raw_cost = raw_provider_usage.get("cost")
+                if raw_cost is not None:
+                    try:
+                        cost = float(raw_cost)
+                    except (TypeError, ValueError):
+                        cost = None
+                    if cost is not None:
                         try:
-                            cost = float(raw_cost)
+                            raw_in = int(raw_provider_usage.get("prompt_tokens") or 0)
                         except (TypeError, ValueError):
-                            cost = None
-                        if cost is not None:
-                            try:
-                                raw_in = int(raw_provider_usage.get("prompt_tokens") or 0)
-                            except (TypeError, ValueError):
-                                raw_in = 0
-                            try:
-                                raw_out = int(raw_provider_usage.get("completion_tokens") or 0)
-                            except (TypeError, ValueError):
-                                raw_out = 0
-                            yield {"type": "usage", "input_tokens": raw_in, "output_tokens": raw_out, "cost": cost}
-                            return
-                    if not final_usage_yielded and collected_chunks:
+                            raw_in = 0
                         try:
-                            complete = litellm.stream_chunk_builder(collected_chunks, messages=api_params.get('messages'))
+                            raw_out = int(raw_provider_usage.get("completion_tokens") or 0)
+                        except (TypeError, ValueError):
+                            raw_out = 0
+                        yield {"type": "usage", "input_tokens": raw_in, "output_tokens": raw_out, "cost": cost}
+                        return
+                if not final_usage_yielded and collected_chunks:
+                    try:
+                        complete = litellm.stream_chunk_builder(collected_chunks, messages=api_params.get('messages'))
+                    except Exception:
+                        complete = None
+                    if complete and hasattr(complete, 'usage') and complete.usage:
+                        inp = getattr(complete.usage, 'prompt_tokens', 0) or 0
+                        out = getattr(complete.usage, 'completion_tokens', 0) or 0
+                        if inp or out:
+                            yield {"type": "usage", "input_tokens": inp, "output_tokens": out}
+                    else:
+                        # Last resort: estimate output tokens from collected text.
+                        try:
+                            full_text = ''
+                            for c in collected_chunks:
+                                if hasattr(c, 'choices') and c.choices:
+                                    deltas = [getattr(ch.delta, 'content', None) for ch in c.choices]
+                                    full_text += ''.join(d for d in deltas if d)
+                                elif isinstance(c, dict) and c.get('choices'):
+                                    deltas = [ch.get('delta', {}).get('content') for ch in c['choices']]
+                                    full_text += ''.join(d for d in deltas if d)
+                            if full_text:
+                                out = litellm.token_counter(model=api_params.get('model'), text=full_text)
+                                if out:
+                                    yield {"type": "usage", "input_tokens": 0, "output_tokens": out}
                         except Exception:
-                            complete = None
-                        if complete and hasattr(complete, 'usage') and complete.usage:
-                            inp = getattr(complete.usage, 'prompt_tokens', 0) or 0
-                            out = getattr(complete.usage, 'completion_tokens', 0) or 0
-                            if inp or out:
-                                yield {"type": "usage", "input_tokens": inp, "output_tokens": out}
-                        else:
-                            # Last resort: estimate output tokens from collected text.
-                            try:
-                                full_text = ''
-                                for c in collected_chunks:
-                                    if hasattr(c, 'choices') and c.choices:
-                                        deltas = [getattr(ch.delta, 'content', None) for ch in c.choices]
-                                        full_text += ''.join(d for d in deltas if d)
-                                    elif isinstance(c, dict) and c.get('choices'):
-                                        deltas = [ch.get('delta', {}).get('content') for ch in c['choices']]
-                                        full_text += ''.join(d for d in deltas if d)
-                                if full_text:
-                                    out = litellm.token_counter(model=api_params.get('model'), text=full_text)
-                                    if out:
-                                        yield {"type": "usage", "input_tokens": 0, "output_tokens": out}
-                            except Exception:
-                                pass
+                            pass
             result["response"] = _usage_aware_stream()
             return result
         else:

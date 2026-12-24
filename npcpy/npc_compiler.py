@@ -550,10 +550,25 @@ class Jinx:
                         self.jinx_name, engine_name, expanded_yaml_string,
                     )
                     expanded_steps = yaml.safe_load(expanded_yaml_string)
-                    
+                    # Nested engines are inlined into the caller. Preserve the
+                    # caller's step arguments as runtime inputs, rather than
+                    # dropping them when the engine body is copied.
                     if isinstance(expanded_steps, list):
+                        for expanded_step in expanded_steps:
+                            if isinstance(expanded_step, dict):
+                                existing_inputs = expanded_step.get('context') or {}
+                                if not isinstance(existing_inputs, dict):
+                                    existing_inputs = {}
+                                existing_inputs.update(jinx_args)
+                                expanded_step['context'] = existing_inputs
                         final_rendered_steps.extend(expanded_steps)
                     elif expanded_steps is not None:
+                        if isinstance(expanded_steps, dict):
+                            existing_inputs = expanded_steps.get('context') or {}
+                            if not isinstance(existing_inputs, dict):
+                                existing_inputs = {}
+                            existing_inputs.update(jinx_args)
+                            expanded_steps['context'] = existing_inputs
                         final_rendered_steps.append(expanded_steps)
                 except Exception as e:
                     final_rendered_steps.append(raw_step)
@@ -661,6 +676,24 @@ class Jinx:
         step_name = step.get("name", "unnamed_step")
         step_npc = step.get("npc")
         active_npc = step_npc if step_npc else npc
+
+        # Inlined nested-jinx steps carry their caller-supplied inputs in
+        # `context`. Merge them before rendering so the engine can read its
+        # declared inputs through the normal runtime context API.
+        step_inputs = step.get("context") or {}
+        if isinstance(step_inputs, dict):
+            def render_step_input(value):
+                if isinstance(value, str):
+                    try:
+                        return jinja_env.from_string(value).render(**context)
+                    except Exception:
+                        return value
+                if isinstance(value, dict):
+                    return {key: render_step_input(item) for key, item in value.items()}
+                if isinstance(value, list):
+                    return [render_step_input(item) for item in value]
+                return value
+            context.update(render_step_input(step_inputs))
 
         code_content = step.get("code") or ""
         logger.debug(
@@ -4143,6 +4176,8 @@ class Agent(NPC):
         prompt = input_text
         total_input_tokens = 0
         total_output_tokens = 0
+        total_cost = 0.0
+        has_provider_cost = False
         stop_requested = False
         tools_executed = False
 
@@ -4150,6 +4185,7 @@ class Agent(NPC):
             if stop_requested:
                 break
 
+            call_kwargs = {"include_usage": True, **kwargs}
             response = get_llm_response(
                 prompt,
                 npc=self,
@@ -4161,13 +4197,14 @@ class Agent(NPC):
                 team=self.team,
                 auto_process_tool_calls=False,
                 context=context if iteration == 0 else None,
-                **kwargs,
+                **call_kwargs,
             )
 
             stream_iter = response.get("response", []) if isinstance(response, dict) else response
             usage = response.get("usage", {}) if isinstance(response, dict) else {}
             iter_input_tokens = usage.get("input_tokens", 0) or 0
             iter_output_tokens = usage.get("output_tokens", 0) or 0
+            iter_cost = None
 
             collected_content = ""
             collected_tool_calls = []
@@ -4175,6 +4212,17 @@ class Agent(NPC):
 
             if hasattr(stream_iter, "__iter__") and not isinstance(stream_iter, (str, dict)):
                 for chunk in stream_iter:
+                    if isinstance(chunk, dict) and chunk.get("type") == "usage":
+                        inp = chunk.get("input_tokens", 0) or 0
+                        out = chunk.get("output_tokens", 0) or 0
+                        if inp:
+                            iter_input_tokens = inp
+                        if out:
+                            iter_output_tokens = out
+                        if chunk.get("cost") is not None:
+                            iter_cost = chunk["cost"]
+                        continue
+
                     content, reasoning, tc_deltas = parse_stream_chunk(chunk, self.model, self.provider)
                     if content:
                         collected_content += content
@@ -4252,6 +4300,9 @@ class Agent(NPC):
 
             total_input_tokens += iter_input_tokens
             total_output_tokens += iter_output_tokens
+            if iter_cost is not None:
+                total_cost += iter_cost
+                has_provider_cost = True
 
             if not collected_tool_calls:
                 if collected_content:
@@ -4370,7 +4421,10 @@ class Agent(NPC):
             prompt = ""
 
         if total_input_tokens or total_output_tokens:
-            cost = calculate_cost(self.model, total_input_tokens, total_output_tokens, provider=self.provider)
+            if has_provider_cost:
+                cost = total_cost
+            else:
+                cost = calculate_cost(self.model, total_input_tokens, total_output_tokens, provider=self.provider)
             yield {"type": "usage", "input_tokens": total_input_tokens, "output_tokens": total_output_tokens, "cost": cost or 0}
 
 
