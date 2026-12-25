@@ -1,7 +1,8 @@
+import os
 import sys
 from types import ModuleType, SimpleNamespace
 
-from npcpy import llm_funcs
+from npcpy import llm_funcs, npc_sysenv
 from npcpy.gen import video_gen
 
 
@@ -53,6 +54,27 @@ def test_generate_video_veo3_uses_explicit_api_key(monkeypatch, tmp_path):
 
     assert result == str(output)
     assert created == ["explicit-key"]
+
+
+def test_generate_video_veo3_default_output_path_does_not_overwrite(
+    monkeypatch, tmp_path
+):
+    _install_fake_genai(monkeypatch, [])
+    monkeypatch.setattr(npc_sysenv, "get_videos_dir", lambda: str(tmp_path))
+
+    paths = [
+        video_gen.generate_video_veo3(prompt, model="veo-3.0-generate-preview")
+        for prompt in (
+            "A cat runs through the forest",
+            "A cat runs through the meadow",
+            "A cat runs through the forest",
+        )
+    ]
+
+    assert len(set(paths)) == 3
+    assert all(os.path.dirname(path) == str(tmp_path) for path in paths)
+    assert all(os.path.isfile(path) for path in paths)
+    assert all(path.endswith("_veo3.mp4") for path in paths)
 
 
 def test_gen_video_gemini_forwards_api_key(monkeypatch, tmp_path):

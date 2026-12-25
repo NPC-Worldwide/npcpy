@@ -193,8 +193,7 @@ def generate_video_veo3(
     videos_dir = get_videos_dir()
     os.makedirs(videos_dir, exist_ok=True)
     if output_path == "":
-        safe_prompt = "".join(c for c in prompt[:20] if c.isalnum() or c in (' ', '-', '_')).rstrip()
-        output_path = os.path.join(videos_dir, safe_prompt.replace(" ", "_") + "_veo3.mp4")
+        output_path = _default_video_path(prompt, "veo3")
     
     client.files.download(file=generated_video.video)
     generated_video.video.save(output_path)
