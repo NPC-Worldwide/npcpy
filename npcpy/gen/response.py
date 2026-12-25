@@ -6,6 +6,7 @@ from npcpy.npc_sysenv import (
     INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL, HOPSCOTCH_DEFAULT_MODEL,
     resolve_kunavo_settings, resolve_bf16_settings,
     resolve_opendesign_settings, resolve_scrokroad_settings,
+    resolve_sidehop_settings,
 )
 import base64
 import json
@@ -2676,6 +2677,11 @@ def get_litellm_response(
         model, api_url, api_key = resolve_scrokroad_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("Scrokroad requires SCROKROAD_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "sidehop":
+        model, api_url, api_key = resolve_sidehop_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Sidehop requires SIDEHOP_API_KEY or an explicit api_key.")
         provider = "openai"
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")
