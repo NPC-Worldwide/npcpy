@@ -17,6 +17,7 @@ Each function has a matching CLI wrapper registered in setup.py console_scripts:
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -158,7 +159,16 @@ def jinx_to_skill(jinx_path: str, out_dir: str) -> str:
 
 _SECTION_RE = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 _STEP_LINK_RE = re.compile(r"-\s+`([^`]+)`\s*→\s*\[`([^`]+)`\]\(\./([^)]+)\)")
-_INPUT_LINE_RE = re.compile(r"^-\s+`([^`]+)`(?:\s*\(default:\s*`([^`]+)`\))?", re.MULTILINE)
+_INPUT_LINE_RE = re.compile(r"^-\s+`([^`]+)`(?:\s*\(default:\s*`(.*)`\))?", re.MULTILINE)
+
+def _parse_default(text: Optional[str]) -> Any:
+    """Read back a default that jinx_to_skill wrote with repr()."""
+    try:
+        value = ast.literal_eval(text or "''")
+        yaml.safe_dump(value)  # a handwritten `...` parses, but has no YAML form
+        return value
+    except (ValueError, SyntaxError, yaml.YAMLError):
+        return text.strip("'\"")
 
 def _split_sections(body: str) -> Dict[str, str]:
     """Split markdown body into {heading: section_content} keyed by ## headings."""
@@ -193,11 +203,10 @@ def skill_to_jinx(skill_path: str, out_dir: str) -> str:
 
     sections = _split_sections(body)
     inputs_block = sections.get('Inputs', '')
-    inputs: List[Dict[str, str]] = []
+    inputs: List[Dict[str, Any]] = []
     for match in _INPUT_LINE_RE.finditer(inputs_block):
         key = match.group(1).split()[0]
-        default = (match.group(2) or '').strip("'\"")
-        inputs.append({key: default})
+        inputs.append({key: _parse_default(match.group(2))})
 
     step_entries: List[Tuple[str, str, str]] = list(_STEP_LINK_RE.findall(body))
     if not step_entries:
