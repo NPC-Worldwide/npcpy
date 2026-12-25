@@ -261,7 +261,7 @@ class KnowledgeStore:
         stripped = text.strip()
         if len(stripped) < 60:
             return True
-        printable = sum(1 for c in text if 32 <= ord(c) < 127 or c in "\n\r\t")
+        printable = sum(1 for c in text if c.isprintable() or c.isspace())
         if len(text) > 0 and printable / len(text) < 0.85:
             return True
         return False
