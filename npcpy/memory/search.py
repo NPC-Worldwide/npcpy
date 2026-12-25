@@ -45,14 +45,21 @@ def search_similar_texts(
     if len(doc_embeddings) == 0:
         raise ValueError("No valid document embeddings found")
 
+    if top_k <= 0:
+        return []
+
     doc_norms = np.linalg.norm(doc_embeddings, axis=1, keepdims=True)
     query_norm = np.linalg.norm(query_embedding)
 
     if query_norm == 0:
         raise ValueError("Query embedding is zero-length")
 
-    cosine_similarities = np.dot(doc_embeddings, query_embedding) / (
-        doc_norms.flatten() * query_norm
+    denom = doc_norms.flatten() * query_norm
+    cosine_similarities = np.divide(
+        np.dot(doc_embeddings, query_embedding),
+        denom,
+        out=np.zeros(len(doc_embeddings), dtype=float),
+        where=denom > 0,
     )
 
     top_indices = np.argsort(cosine_similarities)[::-1][:top_k]
