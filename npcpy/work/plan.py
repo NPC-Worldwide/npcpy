@@ -433,6 +433,14 @@ Get-CpuUsage",
     elif platform_system == "Windows":
         ok, msg = _schedule_windows(script_path, sched, job_name, log_path)
 
+    if not ok:
+        output = f"""Job was not created:
+- Description: {schedule_info['description']}
+- Schedule: {sched}
+- Script: {script_path}
+- Error: {msg}"""
+        return {"messages": kwargs.get('messages'), "output": output}
+
     output = f"""Job created successfully:
 - Description: {schedule_info['description']}
 - Schedule: {sched}
