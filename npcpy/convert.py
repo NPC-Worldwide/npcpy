@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
-from npcpy.npc_compiler import load_yaml_file
+from npcpy.npc_compiler import agent_tool_names, load_yaml_file
 
 def _read(path: str) -> str:
     with open(path, 'r', encoding='utf-8') as f:
@@ -317,12 +317,9 @@ def agents_to_npc(
         unknown: List[str] = []
         known_jinxes = set(translate_team.jinxes_dict.keys())
         for _name, fm, _body in agents:
-            spec = fm.get('jinxes', fm.get('tools'))
-            if isinstance(spec, list):
-                for raw in spec:
-                    t = str(raw)
-                    if t and t not in known_jinxes and t not in unknown:
-                        unknown.append(t)
+            for t in agent_tool_names(fm) or []:
+                if t not in known_jinxes and t not in unknown:
+                    unknown.append(t)
         if unknown:
             try:
                 result = translate_jinx.execute(
@@ -353,17 +350,9 @@ def agents_to_npc(
             npc_data['model'] = fm['model']
         if fm.get('provider'):
             npc_data['provider'] = fm['provider']
-        spec = fm.get('jinxes', fm.get('tools'))
-        if isinstance(spec, list):
-            resolved: List[str] = []
-            for raw in spec:
-                t = str(raw).strip()
-                if not t:
-                    continue
-                mapped = tool_mapping.get(t, t)
-                resolved.append(mapped)
-            if resolved:
-                npc_data['jinxes'] = resolved
+        names = agent_tool_names(fm)
+        if names:
+            npc_data['jinxes'] = [tool_mapping.get(t, t) for t in names]
 
         out_path = os.path.join(out_dir, name + '.npc')
         _write(out_path, yaml.safe_dump(npc_data, sort_keys=False, default_flow_style=False))
