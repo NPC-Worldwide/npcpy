@@ -1237,6 +1237,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Flatkey</summary>
+
+Set `FLATKEY_API_KEY` and select `provider="flatkey"` for chat completions via [Flatkey](https://flatkey.ai/?utm_source=github&utm_medium=link&utm_campaign=own_npcpy), an OpenAI-compatible API with one key for DeepSeek, GLM, Qwen, Kimi, Gemini and other models. The default model is `deepseek-v4-1-flash-1214`; other plain IDs from the [models page](https://flatkey.ai/models) include `glm-5.4`, `qwen4-max` and `gemini-3.8-flash`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="flatkey", model="deepseek-v4-1-flash-1214")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://router.flatkey.ai/v1`; set `FLATKEY_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Usage is prepaid and billed per token; keys are created in the [console](https://console.flatkey.ai/keys). See the [API docs](https://docs.flatkey.ai/api-reference/overview).
+
+</details>
 <details><summary>Hopscotch</summary>
 
 Set `HOPSCOTCH_API_KEY` and use `provider="hopscotch"` with a pinned `provider/model` ID from Hopscotch's model list (`GET https://api.hopscotchlabs.ai/v1/models` with your key), for example `z-ai/glm-5.3` (default), `moonshot-kimi/kimi-k3.1-pro` or `anthropic/claude-sonnet-5-5`. IDs keep their provider prefix; a bare ID such as `glm-5.3` is rejected. Hopscotch is an OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Requests go to the OpenAI-compatible Base URL `https://api.hopscotchlabs.ai/v1`; set `HOPSCOTCH_API_URL` to override it. This provider covers chat models. Hopscotch also serves embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but npcpy does not route embeddings to it yet. See the [docs](https://docs.hopscotchlabs.ai/integrations/overview).
