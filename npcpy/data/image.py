@@ -85,7 +85,7 @@ def capture_screenshot(path: str = None, full=False) -> Dict[str, Any]:
             return None
     elif system == "Windows":
         try:
-            import win32gui, win32ui, win32con
+            import win32api, win32gui, win32ui, win32con
             hdesktop = win32gui.GetDesktopWindow()
             desktop_dc = win32gui.GetWindowDC(hdesktop)
             img_dc = win32ui.CreateDCFromHandle(desktop_dc)
