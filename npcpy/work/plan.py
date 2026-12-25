@@ -1,5 +1,7 @@
 
+import itertools
 import platform
+import plistlib
 import shutil
 import sys
 
@@ -164,44 +166,86 @@ def job_status(job_name,
             pass
     return info
 
+_CRON_FIELDS = (
+    ('Minute', 0, 59, ()),
+    ('Hour', 0, 23, ()),
+    ('Day', 1, 31, ()),
+    ('Month', 1, 12, 'jan feb mar apr may jun jul aug sep oct nov dec'.split()),
+    ('Weekday', 0, 7, 'sun mon tue wed thu fri sat'.split()),
+)
+
+def _cron_values(field, low, high, names=()):
+    """The sorted values a cron field stands for. Raises ValueError if it is not valid."""
+    values = set()
+    for part in field.lower().split(','):
+        span, slash, step = part.partition('/')
+        step = int(step) if slash else 1
+        first, dash, last = span.partition('-')
+        if span == '*':
+            start, end = low, high
+        else:
+            start, end = (
+                names.index(v) + low if v in names else int(v)
+                for v in (first, last if dash else first)
+            )
+            if slash and not dash:
+                end = high
+        if step < 1 or not low <= start <= end <= high:
+            raise ValueError('invalid cron field: ' + field)
+        values.update(range(start, end + 1, step))
+    return sorted(values)
+
+def _launchd_schedule(schedule):
+    """The launchd keys for a cron expression or an interval in seconds.
+
+    launchd takes one integer per key, so each combination of values gets its
+    own entry. Raises ValueError if *schedule* is neither.
+    """
+    fields = schedule.split()
+    if len(fields) != 5:
+        seconds = int(schedule)
+        if seconds < 1:
+            raise ValueError('invalid interval: ' + schedule)
+        return {'StartInterval': seconds}
+    choices = {}
+    for field, (key, low, high, names) in zip(fields, _CRON_FIELDS):
+        values = _cron_values(field, low, high, names)
+        if key == 'Weekday':
+            values = sorted({v % 7 for v in values})
+            high = 6
+        # A day field written as the full range still counts next to the other one.
+        written_out = key in ('Day', 'Weekday') and not field.startswith('*')
+        if len(values) <= high - low or written_out:
+            choices[key] = values
+    if 'Day' in choices and 'Weekday' in choices:
+        # Like cron, run on a day that matches either one.
+        groups = [{k: v for k, v in choices.items() if k != skip} for skip in ('Weekday', 'Day')]
+    else:
+        groups = [choices]
+    return {'StartCalendarInterval': [
+        dict(zip(group, values)) for group in groups for values in itertools.product(*group.values())
+    ]}
+
 def _schedule_launchd(script_path, schedule, job_name, log_path,
                       launchd_prefix='com.job.'):
+    try:
+        when = _launchd_schedule(schedule)
+    except ValueError as e:
+        return False, 'Failed: launchd cannot run "' + schedule + '" (' + str(e) + ')'
+
     ppath = _plist_path(job_name, launchd_prefix=launchd_prefix)
     os.makedirs(os.path.dirname(ppath), exist_ok=True)
-
-    parts = schedule.split()
-    plist = (
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"'
-        ' "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
-        '<plist version="1.0">\n<dict>\n'
-        '  <key>Label</key>\n'
-        '  <string>' + launchd_prefix + job_name + '</string>\n'
-        '  <key>ProgramArguments</key>\n  <array>\n'
-        '    <string>' + script_path + '</string>\n'
-        '  </array>\n'
-    )
-
-    if len(parts) == 5:
-        plist += '  <key>StartCalendarInterval</key>\n  <dict>\n'
-        for key, idx in [('Minute', 0), ('Hour', 1), ('Day', 2), ('Month', 3), ('Weekday', 4)]:
-            if parts[idx] != '*':
-                plist += '    <key>' + key + '</key>\n    <integer>' + parts[idx] + '</integer>\n'
-        plist += '  </dict>\n'
-    else:
-        try:
-            plist += '  <key>StartInterval</key>\n  <integer>' + str(int(schedule)) + '</integer>\n'
-        except ValueError:
-            pass
-
-    plist += (
-        '  <key>StandardOutPath</key>\n  <string>' + log_path + '</string>\n'
-        '  <key>StandardErrorPath</key>\n  <string>' + log_path + '</string>\n'
-        '</dict>\n</plist>\n'
-    )
-
-    with open(ppath, 'w') as f:
-        f.write(plist)
+    if os.path.exists(ppath):
+        # launchd keeps the old schedule of a job that is still loaded.
+        subprocess.run(['launchctl', 'unload', ppath], capture_output=True)
+    with open(ppath, 'wb') as f:
+        plistlib.dump({
+            'Label': launchd_prefix + job_name,
+            'ProgramArguments': [script_path],
+            **when,
+            'StandardOutPath': log_path,
+            'StandardErrorPath': log_path,
+        }, f, sort_keys=False)
     subprocess.run(['launchctl', 'load', ppath], capture_output=True)
     return True, 'Scheduled "' + job_name + '": ' + schedule
 
