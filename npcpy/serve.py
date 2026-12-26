@@ -256,12 +256,19 @@ class MCPClientNPC:
         self._exit_stack = AsyncExitStack()
         if "url" in server_spec:
             url = server_spec["url"]
+            if isinstance(url, str):
+                url = os.path.expandvars(url)
             self.server_script_path = url
             transport = server_spec.get("transport", "sse")
             if not isinstance(transport, str):
                 raise ValueError("MCP remote transport must be 'sse' or 'streamable-http'")
             transport = transport.strip().lower()
             headers = server_spec.get("headers")
+            if isinstance(headers, dict):
+                headers = {
+                    k: os.path.expandvars(v) if isinstance(v, str) else v
+                    for k, v in headers.items()
+                }
 
             if transport == "sse":
                 from mcp.client.sse import sse_client
