@@ -6,7 +6,6 @@ from npcpy.data.web import search_web
 from npcpy.data.image import capture_screenshot
 from npcpy.data.load import load_csv, load_pdf, load_json, load_excel
 from npcpy.work.desktop import perform_action
-from npcpy.work.plan import execute_plan_command
 from npcpy.work.trigger import execute_trigger_command
 import pandas as pd
 
@@ -64,7 +63,7 @@ workflow_planner = NPC(
     primary_directive='You are a workflow automation specialist who can create scheduled tasks and automated triggers for various system operations.',
     model='claude-3-5-sonnet-latest',
     provider='anthropic',
-    tools=[execute_plan_command, execute_trigger_command]
+    tools=[execute_trigger_command]
 )
 
 multimedia_coordinator = NPC(

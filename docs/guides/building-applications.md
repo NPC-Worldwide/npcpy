@@ -567,7 +567,7 @@ Multiple concurrent browser sessions are supported via the global session regist
 
 npcpy can create file-system triggers and scheduled background jobs using LLM-generated scripts. The scripts are platform-specific and registered with the OS scheduler.
 
-Source: `npcpy/work/trigger.py`, `npcpy/work/plan.py`
+Source: `npcpy/work/trigger.py`, `examples/cron_agent_cli.py`
 
 ### Triggers
 
@@ -594,17 +594,10 @@ Platform implementations:
 
 ### Scheduled Jobs
 
-Jobs run on a schedule using the platform's native scheduler:
+See `examples/cron_agent_cli.py` for a standalone `ToolAgent` CLI example that registers, inspects, and removes scheduled jobs using the platform's native scheduler (`crontab` on Linux, `launchd` on macOS, `schtasks` on Windows):
 
-```python
-from npcpy.work.plan import execute_plan_command
-
-result = execute_plan_command(
-    "Record CPU usage every 10 minutes",
-    npc=my_npc,
-    model="llama3.2",
-    provider="ollama",
-)
+```bash
+python examples/cron_agent_cli.py --model llama3.2 --provider ollama
 ```
 
 Platform implementations:
