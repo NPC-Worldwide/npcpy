@@ -6283,6 +6283,16 @@ extension_map = {
 @app.route("/api/health", methods=["GET"])
 def health_check():
     return jsonify({"status": "ok", "error": None})
+def _cut_reason(reply):
+    """Why the provider cut `reply` (a response or a stream chunk) short, or None if it did not."""
+    get = reply.get if hasattr(reply, "get") else lambda key: getattr(reply, key, None)
+    choices = get("choices")
+    if choices:
+        choice = choices[0]
+        reason = choice.get("finish_reason") if isinstance(choice, dict) else getattr(choice, "finish_reason", None)
+    else:
+        reason = get("done_reason")  # Ollama
+    return reason if reason in ("length", "content_filter") else None
 @app.route("/v1/chat/completions", methods=["POST"])
 def openai_chat_completions():
     """
@@ -6367,7 +6377,9 @@ def openai_chat_completions():
                         response = response.get("response") or response.get("output") or ""
                     if isinstance(response, str):
                         response = [response]
+                    finish_reason = "stop"
                     for chunk in response:
+                        finish_reason = _cut_reason(chunk) or finish_reason
                         if isinstance(chunk, str):
                             delta_content = chunk
                         elif isinstance(chunk, dict):
@@ -6405,7 +6417,7 @@ def openai_chat_completions():
                         "choices": [{
                             "index": 0,
                             "delta": {},
-                            "finish_reason": "stop"
+                            "finish_reason": finish_reason
                         }]
                     }
                     yield f"data: {json.dumps(final_chunk)}\n\n"
@@ -6448,6 +6460,7 @@ def openai_chat_completions():
                 content = response.get("response") or response.get("output") or str(response)
             else:
                 content = str(response)
+            raw_response = response.get("raw_response") if isinstance(response, dict) else response
             usage = response.get("usage") if isinstance(response, dict) else None
             prompt_tokens = usage.get("input_tokens", 0) if usage else -1
             completion_tokens = usage.get("output_tokens", 0) if usage else -1
@@ -6462,7 +6475,7 @@ def openai_chat_completions():
                         "role": "assistant",
                         "content": content
                     },
-                    "finish_reason": "stop"
+                    "finish_reason": _cut_reason(raw_response) or "stop"
                 }],
                 "usage": {
                     "prompt_tokens": prompt_tokens,
