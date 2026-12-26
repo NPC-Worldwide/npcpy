@@ -32,6 +32,7 @@ HOPSCOTCH_DEFAULT_MODEL = "z-ai/glm-5.3"
 KUNAVO_DEFAULT_MODEL = "claude-haiku-4-5"
 BF16_DEFAULT_MODEL = "bf16/auto"
 OPENDESIGN_DEFAULT_MODEL = "deepseek-v4.1-flash"
+DROPROUTER_DEFAULT_MODEL = "deepseek-v4.1-flash"
 SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
@@ -85,6 +86,15 @@ def resolve_opendesign_settings(model=None, api_url=None, api_key=None):
         model or OPENDESIGN_DEFAULT_MODEL,
         api_url or os.environ.get("OPENDESIGN_API_URL") or "https://amr-link.open-design.ai/v1",
         api_key or os.environ.get("OPENDESIGN_API_KEY"),
+    )
+
+
+def resolve_droprouter_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or DROPROUTER_DEFAULT_MODEL,
+        api_url or os.environ.get("DROPROUTER_API_URL") or "https://droprouter.com/v1",
+        api_key or os.environ.get("DROPROUTER_API_KEY"),
     )
 
 
