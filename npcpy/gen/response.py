@@ -6,6 +6,7 @@ from npcpy.npc_sysenv import (
     INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL, HOPSCOTCH_DEFAULT_MODEL,
     resolve_kunavo_settings, resolve_bf16_settings,
     resolve_opendesign_settings, resolve_scrokroad_settings,
+    resolve_droprouter_settings,
 )
 import base64
 import json
@@ -2671,6 +2672,11 @@ def get_litellm_response(
         model, api_url, api_key = resolve_opendesign_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("OpenDesign Router requires OPENDESIGN_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "droprouter":
+        model, api_url, api_key = resolve_droprouter_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("DropRouter requires DROPROUTER_API_KEY or an explicit api_key.")
         provider = "openai"
     if provider == "scrokroad":
         model, api_url, api_key = resolve_scrokroad_settings(model, api_url, api_key)

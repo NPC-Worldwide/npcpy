@@ -1237,6 +1237,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>DropRouter</summary>
+
+Set `DROPROUTER_API_KEY` and use `provider="droprouter"` for chat completions via [DropRouter](https://droprouter.com), a prepaid API for models from several labs on one key. The default model is `deepseek-v4.1-flash`; pass any other chat model ID from the public model list (`GET https://droprouter.com/v1/models`, no key needed), for example `glm-5.4`. DropRouter passes each request to a third-party supplier that runs the model.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="droprouter", model="deepseek-v4.1-flash")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://droprouter.com/v1`; set `DROPROUTER_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Per-model prices are on the [models page](https://droprouter.com/models). See the [docs](https://droprouter.com/docs).
+
+</details>
 <details><summary>Hopscotch</summary>
 
 Set `HOPSCOTCH_API_KEY` and use `provider="hopscotch"` with a pinned `provider/model` ID from Hopscotch's model list (`GET https://api.hopscotchlabs.ai/v1/models` with your key), for example `z-ai/glm-5.3` (default), `moonshot-kimi/kimi-k3.1-pro` or `anthropic/claude-sonnet-5-5`. IDs keep their provider prefix; a bare ID such as `glm-5.3` is rejected. Hopscotch is an OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Requests go to the OpenAI-compatible Base URL `https://api.hopscotchlabs.ai/v1`; set `HOPSCOTCH_API_URL` to override it. This provider covers chat models. Hopscotch also serves embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but npcpy does not route embeddings to it yet. See the [docs](https://docs.hopscotchlabs.ai/integrations/overview).
