@@ -33,6 +33,7 @@ KUNAVO_DEFAULT_MODEL = "claude-haiku-4-5"
 BF16_DEFAULT_MODEL = "bf16/auto"
 OPENDESIGN_DEFAULT_MODEL = "deepseek-v4.1-flash"
 SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
+ANUBIS_ROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -94,6 +95,15 @@ def resolve_scrokroad_settings(model=None, api_url=None, api_key=None):
         model or SCROKROAD_DEFAULT_MODEL,
         api_url or os.environ.get("SCROKROAD_API_URL") or "https://api.scrokroad.com/v1",
         api_key or os.environ.get("SCROKROAD_API_KEY"),
+    )
+
+
+def resolve_anubis_router_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or ANUBIS_ROUTER_DEFAULT_MODEL,
+        api_url or os.environ.get("ANUBIS_ROUTER_API_URL") or "https://api.anubisrouter.com/v1",
+        api_key or os.environ.get("ANUBIS_ROUTER_API_KEY"),
     )
 
 

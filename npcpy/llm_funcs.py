@@ -32,6 +32,7 @@ from npcpy.npc_sysenv import (
     resolve_bf16_settings,
     resolve_opendesign_settings,
     resolve_scrokroad_settings,
+    resolve_anubis_router_settings,
 )
 
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
@@ -262,6 +263,22 @@ def resolve_model_provider(
     if getattr(npc, "provider", None) == "scrokroad":
         npc = None
     if getattr(team, "provider", None) == "scrokroad":
+        team = None
+    if provider == "anubisrouter" or (provider is None and p == "anubisrouter"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "anubisrouter":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_anubis_router_settings(model, api_url, api_key)
+        return m, "anubisrouter", a_url, a_key
+    # Switching away from Anubis Router must not carry its key or URL into a different run.
+    if p == "anubisrouter":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "anubisrouter":
+        npc = None
+    if getattr(team, "provider", None) == "anubisrouter":
         team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
         a_url = npc.api_url
