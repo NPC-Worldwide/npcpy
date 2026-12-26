@@ -262,6 +262,33 @@ class TestMCPClientNPC:
         assert remote_mcp_fakes["headers"] == [{"User-Agent": "npcpy"}]
         assert remote_mcp_fakes["session_args"] == [("http-read", "http-write")]
 
+    @pytest.mark.parametrize("transport", ["sse", "streamable-http"])
+    def test_remote_url_expands_env_vars_in_url_and_headers(
+        self, remote_mcp_fakes, monkeypatch, transport
+    ):
+        """Environment variables in remote MCP url and headers are expanded before connecting."""
+        from npcpy.serve import MCPClientNPC
+
+        monkeypatch.setenv("MCP_HOST", "mcp.example.test")
+        monkeypatch.setenv("FLOO_KEY", "secret-token")
+
+        headers = {"Authorization": "Bearer $FLOO_KEY", "X-Other": "plain"}
+        spec = {
+            "url": "https://$MCP_HOST/mcp",
+            "transport": transport,
+            "headers": headers,
+        }
+
+        client = MCPClientNPC(debug=False)
+        asyncio.run(self._connect_and_close(client, spec))
+
+        assert remote_mcp_fakes[transport] == ["https://mcp.example.test/mcp"]
+        assert remote_mcp_fakes["headers"] == [
+            {"Authorization": "Bearer secret-token", "X-Other": "plain"}
+        ]
+        assert client.server_script_path == "https://mcp.example.test/mcp"
+        assert headers == {"Authorization": "Bearer $FLOO_KEY", "X-Other": "plain"}
+
     def test_remote_url_supports_mcp_2_streamable_http(self, remote_mcp_fakes, monkeypatch):
         """mcp 2.x names the client streamable_http_client and takes headers on the HTTP client."""
         from npcpy.serve import MCPClientNPC
