@@ -402,6 +402,7 @@ def get_llm_response(
     **kwargs,
 ):
     """Generate a response using the specified provider and model."""
+    explicit_api_url = kwargs.pop("explicit_api_url", api_url is not None)
     logger.debug(
         f"[get_llm_response] {len(messages) if messages else 0} messages, "
         f"prompt_len={len(prompt) if prompt else 0}, "
@@ -449,6 +450,7 @@ def get_llm_response(
             model=run_model,
             provider=run_provider,
             api_url=run_api_url,
+            explicit_api_url=explicit_api_url,
             api_key=run_api_key,
             images=images,
             attachments=attachments,
@@ -517,6 +519,7 @@ def get_llm_response(
                 model=run_model,
                 provider=run_provider,
                 api_url=run_api_url,
+                explicit_api_url=explicit_api_url,
                 api_key=run_api_key,
                 images=images,
                 attachments=attachments,

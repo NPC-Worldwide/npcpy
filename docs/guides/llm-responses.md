@@ -205,6 +205,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `cheaperinference` | `gpt-5.4-mini` | [Cheaper Inference](https://cheaperinference.com) OpenAI-compatible gateway; requires `CHEAPER_INFERENCE_API_KEY` |
 | `cloudgpu` | `deepseek-v4.1-flash` | [CloudGPU](https://cloudgpu.app/api/docs?utm_source=github&utm_medium=referral&utm_campaign=202611_seg06_indiedev&utm_content=github_npcpy_provider) OpenAI-compatible API for open models; requires `CLOUDGPU_API_KEY`, optional `CLOUDGPU_API_URL` override |
 | `fluence` | `openai/gpt-oss-120b` | [Fluence Inference](https://inference.fluence.cloud) OpenAI-compatible API for open-weight and frontier models; requires `FLUENCE_API_KEY`, optional `FLUENCE_API_URL` override |
+| `gmi` | `deepseek-ai/DeepSeek-V4-Flash` | [GMI Cloud](https://docs.gmicloud.ai) OpenAI-compatible API through LiteLLM; requires `GMI_API_KEY`, pass `api_url` to the call to override the endpoint |
 | `deepseek` | `deepseek-chat`, `deepseek-reasoner` | Requires `DEEPSEEK_API_KEY` |
 | `gemini` | `gemini-2.0-flash` | Requires `GEMINI_API_KEY` |
 | `hopscotch` | `z-ai/glm-5.3` | [Hopscotch](https://docs.hopscotchlabs.ai/integrations/overview) OpenAI-compatible LLM router for 500+ models under pinned `provider/model` IDs (`GET https://api.hopscotchlabs.ai/v1/models` with your key); chat models, embeddings not wired up here; requires `HOPSCOTCH_API_KEY`, optional `HOPSCOTCH_API_URL` override |
