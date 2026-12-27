@@ -1386,6 +1386,33 @@ def create_kg_population():
         mgr.initialize()
         if seed_from_kg:
             import copy as _copy
+            store_paths = data.get('storePaths') or None
+            concepts_df, facts_df, links_df = load_kg_data(store_paths)
+            facts = [{"statement": row.get('statement', '')} for _, row in facts_df.iterrows()]
+            concepts = [{"name": row.get('name', '')} for _, row in concepts_df.iterrows()]
+            concept_links = []
+            fact_to_concept_links = {}
+            fact_to_fact_links = []
+            for _, row in links_df.iterrows():
+                src = row.get('source')
+                tgt = row.get('target')
+                if not src or not tgt:
+                    continue
+                ltype = row.get('link_type', '')
+                if ltype == 'concept_to_concept':
+                    concept_links.append([src, tgt])
+                elif ltype in ('fact_to_concept', 'memory_to_concept'):
+                    fact_to_concept_links.setdefault(src, []).append(tgt)
+                else:
+                    fact_to_fact_links.append([src, tgt])
+            existing = {
+                'generation': 0,
+                'facts': facts,
+                'concepts': concepts,
+                'concept_links': concept_links,
+                'fact_to_concept_links': fact_to_concept_links,
+                'fact_to_fact_links': fact_to_fact_links,
+            }
             for ind in mgr.ga.population:
                 ind.kg_data = _copy.deepcopy(existing)
         save_population(engine, population_id, name, mgr)
