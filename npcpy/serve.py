@@ -118,6 +118,7 @@ from npcpy.streaming import (
     accumulate_tool_call_deltas,
     mcp_content_text,
     create_jinx_stream,
+    INVALID_TOOL_ARGUMENTS,
 )
 import json
 import os
@@ -5346,7 +5347,11 @@ def stream():
                         try:
                             tool_args = json.loads(tool_args) if tool_args.strip() else {}
                         except json.JSONDecodeError:
-                            tool_args = {}
+                            tool_content = INVALID_TOOL_ARGUMENTS.format(tool_name)
+                            messages.append({"role": "tool", "tool_call_id": tool_id, "name": tool_name, "content": tool_content})
+                            tool_results.append({"name": tool_name, "tool_call_id": tool_id, "content": tool_content})
+                            yield {"type": "tool_error", "name": tool_name, "id": tool_id, "error": tool_content}
+                            continue
                     executor = tool_executors.get(tool_name)
                     cmd_key = _build_command_key(tool_name, tool_args)
                     perm = _check_tool_permission(tool_name, tool_args, executor, session_grants, team_object)
