@@ -1237,6 +1237,23 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>HaryAI</summary>
+
+Set `HARYAI_API_KEY` and use `provider="haryai"` with a model ID from HaryAI's model list (`GET https://api.haryai.com/v1/models` with your key), for example `deepseek-flash` (default), `claude-sonnet-5-6` or `gpt-6.2-sol`. IDs have no vendor prefix. HaryAI is a third-party gateway. Requests go to the OpenAI-compatible Base URL `https://api.haryai.com/v1`; set `HARYAI_API_URL` to override it. Usage is prepaid; keys are created in the [dashboard](https://haryai.com/en/dashboard). See the [docs](https://haryai.com/en/docs/api).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="deepseek-flash", provider="haryai")
+print(response["response"])
+```
+
+The same provider name and key work in `gen_image`. The default is `gpt-image-2.6-flare`; for the [other image models](https://haryai.com/en/docs/image), pass both `width` and `height`.
+
+```python
+image, = gen_image("Alpine lake at sunrise", model="gpt-image-2.6-flare", provider="haryai", width=1536, height=1024)
+image.save("lake.png")
+```
+
+</details>
 <details><summary>Hopscotch</summary>
 
 Set `HOPSCOTCH_API_KEY` and use `provider="hopscotch"` with a pinned `provider/model` ID from Hopscotch's model list (`GET https://api.hopscotchlabs.ai/v1/models` with your key), for example `z-ai/glm-5.3` (default), `moonshot-kimi/kimi-k3.1-pro` or `anthropic/claude-sonnet-5-5`. IDs keep their provider prefix; a bare ID such as `glm-5.3` is rejected. Hopscotch is an OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Requests go to the OpenAI-compatible Base URL `https://api.hopscotchlabs.ai/v1`; set `HOPSCOTCH_API_URL` to override it. This provider covers chat models. Hopscotch also serves embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but npcpy does not route embeddings to it yet. See the [docs](https://docs.hopscotchlabs.ai/integrations/overview).
