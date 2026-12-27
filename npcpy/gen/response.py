@@ -3278,7 +3278,10 @@ def get_litellm_response(
             result["response"] = _usage_aware_stream()
             return result
         else:
-            
+            if not getattr(resp, 'choices', None):
+                result["response"] = "No response from model"
+                return result
+
             llm_response = _extract_message_content(resp.choices[0].message)
             result["response"] = llm_response
             assistant_msg = {"role": "assistant", "content": llm_response}
