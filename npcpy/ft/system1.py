@@ -435,6 +435,29 @@ def _get_default_predictor() -> Optional[System1Predictor]:
     return _default_predictor
 
 
+def _safe_float(value: Any, default: float) -> float:
+    if value is None:
+        return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_probabilities(raw: Any) -> Dict[str, float]:
+    if not isinstance(raw, dict):
+        return {}
+    result: Dict[str, float] = {}
+    for k, v in raw.items():
+        if v is None:
+            continue
+        try:
+            result[str(k)] = float(v)
+        except (TypeError, ValueError):
+            continue
+    return result
+
+
 def _llm_choice(state, instructions, criteria, model=None, provider=None, **kwargs) -> ChoiceResult:
     from npcpy.llm_funcs import get_llm_response
     state_text = _state_to_text(state)
@@ -445,22 +468,18 @@ def _llm_choice(state, instructions, criteria, model=None, provider=None, **kwar
     parsed = response.get("response")
     if isinstance(parsed, _ChoiceOutput):
         return ChoiceResult(choice=parsed.choice, probabilities=parsed.probabilities, confidence=parsed.confidence)
-    if isinstance(parsed, dict):
-        return ChoiceResult(
-            choice=str(parsed.get("choice", "")),
-            probabilities={str(k): float(v) for k, v in parsed.get("probabilities", {}).items()},
-            confidence=float(parsed.get("confidence", 0.0)),
-        )
     if isinstance(parsed, str):
         try:
-            data = json.loads(parsed)
-            return ChoiceResult(
-                choice=str(data.get("choice", "")),
-                probabilities={str(k): float(v) for k, v in data.get("probabilities", {}).items()},
-                confidence=float(data.get("confidence", 0.0)),
-            )
+            parsed = json.loads(parsed)
         except Exception:
-            pass
+            parsed = None
+    if isinstance(parsed, dict):
+        raw_choice = parsed.get("choice")
+        return ChoiceResult(
+            choice="" if raw_choice is None else str(raw_choice),
+            probabilities=_safe_probabilities(parsed.get("probabilities")),
+            confidence=_safe_float(parsed.get("confidence"), 0.0),
+        )
     return ChoiceResult(choice="", probabilities={}, confidence=0.0)
 
 
@@ -473,14 +492,13 @@ def _llm_noul(state, instructions, model=None, provider=None, **kwargs) -> NoulR
     parsed = response.get("response")
     if isinstance(parsed, _NoulOutput):
         return NoulResult(noul=float(np.clip(parsed.noul, 0.0, 1.0)))
-    if isinstance(parsed, dict):
-        return NoulResult(noul=float(np.clip(parsed.get("noul", 0.5), 0.0, 1.0)))
     if isinstance(parsed, str):
         try:
-            data = json.loads(parsed)
-            return NoulResult(noul=float(np.clip(data.get("noul", 0.5), 0.0, 1.0)))
+            parsed = json.loads(parsed)
         except Exception:
-            pass
+            parsed = None
+    if isinstance(parsed, dict):
+        return NoulResult(noul=float(np.clip(_safe_float(parsed.get("noul"), 0.5), 0.0, 1.0)))
     return NoulResult(noul=0.5)
 
 
@@ -494,22 +512,17 @@ def _llm_score(state, instructions, criteria, model=None, provider=None, **kwarg
     parsed = response.get("response")
     if isinstance(parsed, _ScoreOutput):
         return ScoreResult(score=parsed.score, probabilities=parsed.probabilities, confidence=parsed.confidence)
-    if isinstance(parsed, dict):
-        return ScoreResult(
-            score=float(parsed.get("score", 0.0)),
-            probabilities={str(k): float(v) for k, v in parsed.get("probabilities", {}).items()},
-            confidence=float(parsed.get("confidence", 0.0)),
-        )
     if isinstance(parsed, str):
         try:
-            data = json.loads(parsed)
-            return ScoreResult(
-                score=float(data.get("score", 0.0)),
-                probabilities={str(k): float(v) for k, v in data.get("probabilities", {}).items()},
-                confidence=float(data.get("confidence", 0.0)),
-            )
+            parsed = json.loads(parsed)
         except Exception:
-            pass
+            parsed = None
+    if isinstance(parsed, dict):
+        return ScoreResult(
+            score=_safe_float(parsed.get("score"), 0.0),
+            probabilities=_safe_probabilities(parsed.get("probabilities")),
+            confidence=_safe_float(parsed.get("confidence"), 0.0),
+        )
     return ScoreResult(score=0.0, probabilities={}, confidence=0.0)
 
 
