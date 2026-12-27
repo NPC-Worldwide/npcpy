@@ -4264,7 +4264,11 @@ class Agent(NPC):
                         if out:
                             iter_output_tokens = out
                     prompt_eval = getattr(chunk, "prompt_eval_count", None)
+                    if prompt_eval is None and isinstance(chunk, dict):
+                        prompt_eval = chunk.get("prompt_eval_count")
                     eval_count = getattr(chunk, "eval_count", None)
+                    if eval_count is None and isinstance(chunk, dict):
+                        eval_count = chunk.get("eval_count")
                     if prompt_eval:
                         iter_input_tokens = prompt_eval
                     if eval_count:
