@@ -168,23 +168,11 @@ def example_variance():
     models = NPCArray.from_llms(['muse-glimmer', 'gemma3:1b'])
 
     # Question that might get different answers
-    result = models.infer("What is the best programming language?").collect()
+    result = models.infer("What is the best programming language?")
 
-    # Check variance (semantic disagreement)
-    variance = result.map(lambda responses: _compute_variance(responses))
-    print(f"Model disagreement: {variance}")
-
-
-def _compute_variance(responses):
-    """Helper to compute semantic variance"""
-    if not isinstance(responses, list):
-        return 0.0
-    # Simple: check word overlap
-    word_sets = [set(str(r).lower().split()) for r in responses]
-    if len(word_sets) < 2:
-        return 0.0
-    overlap = len(word_sets[0] & word_sets[1]) / len(word_sets[0] | word_sets[1])
-    return 1.0 - overlap
+    # 0 = same words, 1 = no word in common
+    variance = result.variance().collect()
+    print(f"Model disagreement: {variance.data[0]}")
 
 
 # =============================================================================
