@@ -4,6 +4,7 @@ from npcpy.data.image import compress_image
 from npcpy.npc_sysenv import (
     get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS,
     INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL, HOPSCOTCH_DEFAULT_MODEL,
+    HARYAI_DEFAULT_MODEL,
     resolve_kunavo_settings, resolve_bf16_settings,
     resolve_opendesign_settings, resolve_scrokroad_settings,
     resolve_sidehop_settings,
@@ -2658,6 +2659,8 @@ def get_litellm_response(
         model = _provider_default_models.get(provider, model)
     if not model and provider == "hopscotch":
         model = HOPSCOTCH_DEFAULT_MODEL
+    if not model and provider == "haryai":
+        model = HARYAI_DEFAULT_MODEL
     if provider == "kunavo":
         model, api_url, api_key = resolve_kunavo_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
@@ -2966,6 +2969,12 @@ def get_litellm_response(
         api_key = api_key or os.environ.get("HOPSCOTCH_API_KEY")
         if not api_key:
             raise ValueError("Hopscotch requires HOPSCOTCH_API_KEY or an explicit api_key.")
+        provider = "openai"
+    elif provider == 'haryai':
+        api_url = api_url or os.environ.get("HARYAI_API_URL") or "https://api.haryai.com/v1"
+        api_key = api_key or os.environ.get("HARYAI_API_KEY")
+        if not api_key:
+            raise ValueError("HaryAI requires HARYAI_API_KEY or an explicit api_key.")
         provider = "openai"
 
     if attachments:

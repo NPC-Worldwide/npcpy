@@ -28,6 +28,7 @@ from npcpy.npc_sysenv import (
     NODECODE_DEFAULT_MODEL,
     AIRUB_DEFAULT_MODEL,
     HOPSCOTCH_DEFAULT_MODEL,
+    HARYAI_DEFAULT_MODEL,
     resolve_kunavo_settings,
     resolve_bf16_settings,
     resolve_opendesign_settings,
@@ -406,6 +407,11 @@ def resolve_model_provider(
             m = HOPSCOTCH_DEFAULT_MODEL
         a_url = a_url or os.environ.get("HOPSCOTCH_API_URL") or "https://api.hopscotchlabs.ai/v1"
         a_key = a_key or os.environ.get("HOPSCOTCH_API_KEY")
+    if p == "haryai":
+        if m is None:
+            m = HARYAI_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("HARYAI_API_URL") or "https://api.haryai.com/v1"
+        a_key = a_key or os.environ.get("HARYAI_API_KEY")
     return m, p, a_url, a_key
 
 
