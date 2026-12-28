@@ -6,6 +6,7 @@ from npcpy.npc_sysenv import (
     INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL, HOPSCOTCH_DEFAULT_MODEL,
     HARYAI_DEFAULT_MODEL,
     resolve_kunavo_settings, resolve_bf16_settings,
+    resolve_flatkey_settings,
     resolve_opendesign_settings, resolve_scrokroad_settings,
     resolve_anubis_router_settings,
     resolve_droprouter_settings,
@@ -2681,6 +2682,11 @@ def get_litellm_response(
         model, api_url, api_key = resolve_bf16_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("bf16.ai requires BF16_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "flatkey":
+        model, api_url, api_key = resolve_flatkey_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Flatkey requires FLATKEY_API_KEY or an explicit api_key.")
         provider = "openai"
     if provider == "opendesign":
         model, api_url, api_key = resolve_opendesign_settings(model, api_url, api_key)

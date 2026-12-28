@@ -1263,6 +1263,22 @@ print(response["response"])
 ```
 
 The default OpenAI-compatible base URL is `https://droprouter.com/v1`; set `DROPROUTER_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Per-model prices are on the [models page](https://droprouter.com/models). See the [docs](https://droprouter.com/docs).
+
+</details>
+<details><summary>Flatkey</summary>
+
+Set `FLATKEY_API_KEY` and select `provider="flatkey"` for chat completions via [Flatkey](https://flatkey.ai/?utm_source=github&utm_medium=link&utm_campaign=own_npcpy), an OpenAI-compatible API with one key for DeepSeek, GLM, Qwen, Kimi, Gemini and other models. The default model is `deepseek-v4-1-flash-1214`; other plain IDs from the [models page](https://flatkey.ai/models) include `glm-5.4`, `qwen4-max` and `gemini-3.8-flash`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="flatkey", model="deepseek-v4-1-flash-1214")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://router.flatkey.ai/v1`; set `FLATKEY_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Usage is prepaid and billed per token; keys are created in the [console](https://console.flatkey.ai/keys). See the [API docs](https://docs.flatkey.ai/api-reference/overview).
+
+</details>
 <details><summary>HaryAI</summary>
 
 Set `HARYAI_API_KEY` and use `provider="haryai"` with a model ID from HaryAI's model list (`GET https://api.haryai.com/v1/models` with your key), for example `deepseek-flash` (default), `claude-sonnet-5-6` or `gpt-6.2-sol`. IDs have no vendor prefix. HaryAI is a third-party gateway. Requests go to the OpenAI-compatible Base URL `https://api.haryai.com/v1`; set `HARYAI_API_URL` to override it. Usage is prepaid; keys are created in the [dashboard](https://haryai.com/en/dashboard). See the [docs](https://haryai.com/en/docs/api).
