@@ -21,7 +21,7 @@ def setup_specialized_team():
         "primary_directive": """You are a cybersecurity analyst specializing in threat assessment, 
         vulnerability analysis, and security best practices. You analyze security incidents, 
         assess risks, and provide actionable security recommendations.""",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     
@@ -31,7 +31,7 @@ def setup_specialized_team():
         "primary_directive": """You are a DevOps engineer expert in infrastructure automation, 
         CI/CD pipelines, monitoring, and system reliability. You design scalable solutions 
         and troubleshoot complex distributed systems.""",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     
@@ -41,7 +41,7 @@ def setup_specialized_team():
         "primary_directive": """You are a UX designer focused on user experience research, 
         interface design, and usability optimization. You analyze user behavior and create 
         designs that improve user satisfaction and conversion rates.""",
-        "model": "llama3.2", 
+        "model": "muse-glimmer", 
         "provider": "ollama"
     }
     
@@ -51,7 +51,7 @@ def setup_specialized_team():
         "primary_directive": """You are a product manager who coordinates cross-functional teams, 
         analyzes market requirements, and makes strategic product decisions. You balance technical 
         constraints with business objectives and user needs.""",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     

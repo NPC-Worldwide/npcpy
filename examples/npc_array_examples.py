@@ -21,7 +21,7 @@ def example_basic_inference():
 
     # Create array of LLMs
     models = NPCArray.from_llms(
-        ['llama3.2', 'gemma3:1b'],
+        ['muse-glimmer', 'gemma3:1b'],
         providers=['ollama', 'ollama']
     )
 
@@ -39,7 +39,7 @@ def example_multiple_prompts():
     """Inference with multiple prompts - full matrix"""
     from npcpy.npc_array import NPCArray
 
-    models = NPCArray.from_llms(['llama3.2', 'gemma3:1b'])
+    models = NPCArray.from_llms(['muse-glimmer', 'gemma3:1b'])
 
     prompts = [
         "Capital of France?",
@@ -61,7 +61,7 @@ def example_single_model_as_array():
     from npcpy.npc_array import NPCArray
 
     # Single model, but still array-like
-    model = NPCArray.from_llms('llama3.2')
+    model = NPCArray.from_llms('muse-glimmer')
 
     print(f"Shape: {model.shape}")  # (1,)
 
@@ -79,7 +79,7 @@ def example_lazy_chain():
     from npcpy.npc_array import NPCArray
     import json
 
-    models = NPCArray.from_llms(['llama3.2', 'gemma3:1b'])
+    models = NPCArray.from_llms(['muse-glimmer', 'gemma3:1b'])
 
     # Build lazy computation graph
     result = (
@@ -102,7 +102,7 @@ def example_map_filter():
     """Map and filter operations"""
     from npcpy.npc_array import NPCArray
 
-    models = NPCArray.from_llms(['llama3.2', 'gemma3:1b'])
+    models = NPCArray.from_llms(['muse-glimmer', 'gemma3:1b'])
 
     # Get responses
     responses = models.infer([
@@ -129,7 +129,7 @@ def example_voting():
 
     # Create diverse model ensemble
     models = NPCArray.from_llms(
-        ['llama3.2', 'llama3.2', 'gemma3:1b'],  # Can repeat for sampling
+        ['muse-glimmer', 'muse-glimmer', 'gemma3:1b'],  # Can repeat for sampling
         providers=['ollama', 'ollama', 'ollama']
     )
 
@@ -148,7 +148,7 @@ def example_consensus():
     """LLM-based consensus synthesis"""
     from npcpy.npc_array import NPCArray
 
-    models = NPCArray.from_llms(['llama3.2', 'gemma3:1b'])
+    models = NPCArray.from_llms(['muse-glimmer', 'gemma3:1b'])
 
     # Get diverse perspectives
     perspectives = models.infer(
@@ -156,7 +156,7 @@ def example_consensus():
     )
 
     # Synthesize into consensus
-    consensus = perspectives.consensus(axis=0, model='llama3.2').collect()
+    consensus = perspectives.consensus(axis=0, model='muse-glimmer').collect()
 
     print(f"Synthesized consensus:\n{consensus.data[0]}")
 
@@ -165,7 +165,7 @@ def example_variance():
     """Measure disagreement across models"""
     from npcpy.npc_array import NPCArray
 
-    models = NPCArray.from_llms(['llama3.2', 'gemma3:1b'])
+    models = NPCArray.from_llms(['muse-glimmer', 'gemma3:1b'])
 
     # Question that might get different answers
     result = models.infer("What is the best programming language?").collect()
@@ -197,7 +197,7 @@ def example_meshgrid():
 
     # Create all combinations
     configs = NPCArray.meshgrid(
-        model=['llama3.2', 'gemma3:1b'],
+        model=['muse-glimmer', 'gemma3:1b'],
         temperature=[0.0, 0.5, 1.0]
     )
 
@@ -219,7 +219,7 @@ def example_sampling_with_matrix():
     result = get_llm_response(
         "Write a creative opening line for a story.",
         matrix={
-            'model': ['llama3.2', 'gemma3:1b'],
+            'model': ['muse-glimmer', 'gemma3:1b'],
             'temperature': [0.5, 1.0]
         }
     )
@@ -236,7 +236,7 @@ def example_n_samples():
     # Get 3 samples from same model
     result = get_llm_response(
         "Give me a random number between 1 and 100.",
-        model='llama3.2',
+        model='muse-glimmer',
         provider='ollama',
         n_samples=3
     )
@@ -254,7 +254,7 @@ def example_matrix_with_samples():
     result = get_llm_response(
         "Flip a coin: heads or tails?",
         matrix={
-            'model': ['llama3.2', 'gemma3:1b'],
+            'model': ['muse-glimmer', 'gemma3:1b'],
             'temperature': [0.0, 1.0]
         },
         n_samples=2
@@ -374,7 +374,7 @@ def example_debate():
     from npcpy.npc_array import NPCArray
 
     # Create diverse "personalities" via prompts
-    models = NPCArray.from_llms(['llama3.2', 'gemma3:1b'])
+    models = NPCArray.from_llms(['muse-glimmer', 'gemma3:1b'])
 
     topic = "Should AI systems be open source?"
 
@@ -401,7 +401,7 @@ def example_chain():
     """Chain outputs through synthesis"""
     from npcpy.npc_array import NPCArray
 
-    models = NPCArray.from_llms(['llama3.2', 'gemma3:1b'])
+    models = NPCArray.from_llms(['muse-glimmer', 'gemma3:1b'])
 
     # Use chain for iterative refinement
     def synthesize(responses):
@@ -429,7 +429,7 @@ def example_evolution():
 
     # Initial population of configs
     initial_specs = [
-        ModelSpec(model_type="llm", model_ref="llama3.2",
+        ModelSpec(model_type="llm", model_ref="muse-glimmer",
                   config={"temperature": random.uniform(0, 1)})
         for _ in range(5)
     ]
@@ -487,7 +487,7 @@ def example_polars_integration():
     })
 
     # Create model array
-    models = NPCArray.from_llms('llama3.2')
+    models = NPCArray.from_llms('muse-glimmer')
 
     # Apply inference as UDF
     result = df.with_columns(
@@ -511,7 +511,7 @@ def example_quick_functions():
     # Quick matrix inference
     result = infer_matrix(
         prompts=["Hello", "Goodbye"],
-        models=['llama3.2'],
+        models=['muse-glimmer'],
         providers=['ollama']
     )
     print(f"Matrix result shape: {result.shape}")
@@ -519,7 +519,7 @@ def example_quick_functions():
     # Quick ensemble vote
     answer = ensemble_vote(
         "What is the capital of France? One word.",
-        models=['llama3.2', 'gemma3:1b'],
+        models=['muse-glimmer', 'gemma3:1b'],
         providers=['ollama', 'ollama']
     )
     print(f"Voted answer: {answer}")

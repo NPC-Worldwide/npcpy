@@ -16,7 +16,7 @@ def test_full_orchestration():
         You should ONLY pass tasks to other team members if they require very specific 
         technical expertise you don't have. For general coordination and simple document 
         tasks, handle them yourself.""",
-        model="llama3.2",
+        model="muse-glimmer",
         provider="ollama"
     )
     
@@ -25,7 +25,7 @@ def test_full_orchestration():
         primary_directive="""You are a content writer who creates documents and content. 
         Handle all writing tasks directly - create documents, reports, and content as requested. 
         Only pass tasks if they require technical analysis or data processing.""",
-        model="llama3.2",
+        model="muse-glimmer",
         provider="ollama"
     )
     
@@ -33,7 +33,7 @@ def test_full_orchestration():
         name="analyst",
         primary_directive="""You are a data analyst who analyzes data and creates insights.
         Handle all data analysis, statistics, and technical analysis tasks directly.""",
-        model="llama3.2", 
+        model="muse-glimmer", 
         provider="ollama"
     )
     

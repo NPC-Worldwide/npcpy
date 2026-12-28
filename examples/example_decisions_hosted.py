@@ -8,7 +8,6 @@ API keys are read from the environment::
 
     export GEMINI_API_KEY=...
     export PERPLEXITY_API_KEY=...
-    export OPENAI_API_KEY=...
 
 Run with no arguments to exercise every provider whose key is set::
 
@@ -25,8 +24,7 @@ from npcpy.gen.decision import decision_predict, decision_route
 
 # provider -> (model, env var)
 PROVIDER_MODELS = {
-    "openai": ("gpt-6-luna", "OPENAI_API_KEY"),
-    "gemini": ("gemini-decision-1", "GEMINI_API_KEY"),
+    "gemini": ("gemini-4-hydrogen", "GEMINI_API_KEY"),
     "perplexity": ("pplx-decider-latest", "PERPLEXITY_API_KEY"),
 }
 
