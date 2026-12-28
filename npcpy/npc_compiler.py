@@ -4162,6 +4162,7 @@ class Agent(NPC):
             execute_tool,
             resolve_npc_tools,
             accumulate_tool_call_deltas,
+            INVALID_TOOL_ARGUMENTS,
         )
         from npcpy.gen.response import calculate_cost
 
@@ -4363,7 +4364,10 @@ class Agent(NPC):
                     try:
                         tool_args = json.loads(tool_args) if tool_args.strip() else {}
                     except json.JSONDecodeError:
-                        tool_args = {}
+                        error = INVALID_TOOL_ARGUMENTS.format(tool_name)
+                        messages.append({"role": "tool", "tool_call_id": tool_id, "name": tool_name, "content": error})
+                        yield {"type": "tool_error", "name": tool_name, "id": tool_id, "error": error}
+                        continue
 
                 yield {"type": "tool_start", "name": tool_name, "id": tool_id, "args": tool_args}
 
