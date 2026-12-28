@@ -30,6 +30,24 @@ def _ollama_turns():
     return "ollama", [[tool_chunk], [text]]
 
 
+def _ollama_dict_turns():
+    tool_chunk = {
+        "message": {"content": "", "tool_calls": [
+            {"id": "t1", "function": {"name": "noop", "arguments": {}}}
+        ]},
+        "done": True,
+        "prompt_eval_count": 100,
+        "eval_count": 10,
+    }
+    text = {
+        "message": {"content": "done"},
+        "done": True,
+        "prompt_eval_count": 150,
+        "eval_count": 20,
+    }
+    return "ollama", [[tool_chunk], [text]]
+
+
 def _usage_dict_turns():
     tool_chunk = NS(choices=[NS(delta=NS(content=None, tool_calls=[
         NS(index=0, id="t1", type="function", function=NS(name="noop", arguments="{}"))]))],
@@ -40,7 +58,9 @@ def _usage_dict_turns():
     return "openai", [[tool_chunk, usage1], [text, usage2]]
 
 
-@pytest.mark.parametrize("make_turns", [_openai_turns, _ollama_turns, _usage_dict_turns])
+@pytest.mark.parametrize(
+    "make_turns", [_openai_turns, _ollama_turns, _ollama_dict_turns, _usage_dict_turns]
+)
 def test_create_tool_agent_stream_sums_usage_over_turns(monkeypatch, make_turns):
     provider, turns = make_turns()
     calls = iter(turns)
@@ -52,7 +72,7 @@ def test_create_tool_agent_stream_sums_usage_over_turns(monkeypatch, make_turns)
     assert (usage["input_tokens"], usage["output_tokens"]) == (250, 30)
 
 
-@pytest.mark.parametrize("make_turns", [_openai_turns, _ollama_turns])
+@pytest.mark.parametrize("make_turns", [_openai_turns, _ollama_turns, _ollama_dict_turns])
 def test_agent_run_stream_sums_usage_over_turns(monkeypatch, make_turns):
     from npcpy.npc_compiler import Agent
     provider, turns = make_turns()
