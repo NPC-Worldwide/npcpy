@@ -237,17 +237,18 @@ def stt_openai(
     response.raise_for_status()
 
     if response_format == "verbose_json":
-        result = response.json()
+        result = response.json() or {}
         return {
-            "text": result.get("text", "").strip(),
-            "language": result.get("language", "en"),
+            "text": (result.get("text") or "").strip(),
+            "language": result.get("language") or "en",
             "duration": result.get("duration"),
-            "segments": result.get("segments", [])
+            "segments": result.get("segments") or [],
         }
     elif response_format == "json":
-        return {"text": response.json().get("text", "").strip()}
+        result = response.json() or {}
+        return {"text": (result.get("text") or "").strip()}
     else:
-        return {"text": response.text.strip()}
+        return {"text": (response.text or "").strip()}
 
 def stt_gemini(
     audio_data: bytes,
@@ -324,11 +325,11 @@ def stt_elevenlabs(
     response = requests.post(url, headers=headers, files=files, data=data)
     response.raise_for_status()
 
-    result = response.json()
+    result = response.json() or {}
     return {
-        "text": result.get("text", "").strip(),
+        "text": (result.get("text") or "").strip(),
         "language": result.get("language_code"),
-        "words": result.get("words", [])
+        "words": result.get("words") or [],
     }
 
 def stt_groq(
@@ -366,7 +367,8 @@ def stt_groq(
     response = requests.post(url, headers=headers, files=files, data=data)
     response.raise_for_status()
 
-    return {"text": response.json().get("text", "").strip()}
+    result = response.json() or {}
+    return {"text": (result.get("text") or "").strip()}
 
 def speech_to_text(
     audio_data: bytes,
