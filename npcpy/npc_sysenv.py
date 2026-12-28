@@ -9,7 +9,8 @@ import platform
 import sqlite3
 import subprocess
 import sys
-from typing import Dict, List
+from typing import Callable, Dict, List
+from urllib.parse import urlsplit
 import textwrap
 import json
 
@@ -156,6 +157,41 @@ def _is_public_trustedrouter_chat_model(entry: dict) -> bool:
     return True
 
 
+def _fetch_gateway_models(
+    base_url: str,
+    key: str | None,
+    timeout: float,
+    include: Callable[[dict], bool] | None = None,
+) -> List[str]:
+    """Read an OpenAI-compatible catalog without mistaking errors for empty lists."""
+    url = urlsplit(base_url)
+    path = url.path.rstrip("/")
+    if not path.endswith("/models"):
+        path += "/models"
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    response = requests.get(
+        url._replace(path=path).geturl(), headers=headers, timeout=timeout
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if isinstance(payload, dict) and payload.get("error") is not None:
+        # Discovery failures are logged by callers. Never echo the gateway's message.
+        raise ValueError("Model discovery returned an error")
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+        raise ValueError("Expected a model list with a data array")
+
+    models = []
+    seen = set()
+    for entry in payload["data"]:
+        if not isinstance(entry, dict) or (include and not include(entry)):
+            continue
+        model_id = entry.get("id")
+        if isinstance(model_id, str) and model_id and model_id not in seen:
+            seen.add(model_id)
+            models.append(model_id)
+    return models
+
+
 def fetch_trustedrouter_models(
     api_url: str = None,
     api_key: str = None,
@@ -166,21 +202,11 @@ def fetch_trustedrouter_models(
         api_url
         or os.environ.get("TRUSTEDROUTER_API_URL")
         or "https://api.trustedrouter.com/v1"
-    ).rstrip("/")
+    )
     key = api_key if api_key is not None else os.environ.get("TRUSTEDROUTER_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
-    models = []
-    seen = set()
-    for entry in payload.get("data", []):
-        if _is_public_trustedrouter_chat_model(entry):
-            model_id = entry["id"]
-            if model_id not in seen:
-                seen.add(model_id)
-                models.append(model_id)
-    return models
+    return _fetch_gateway_models(
+        base_url, key, timeout, _is_public_trustedrouter_chat_model
+    )
 
 
 def fetch_llmtr_models(
@@ -193,24 +219,9 @@ def fetch_llmtr_models(
         api_url
         or os.environ.get("LLMTR_API_URL")
         or "https://llmtr.com/v1"
-    ).rstrip("/")
+    )
     key = api_key if api_key is not None else os.environ.get("LLMTR_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
-    models = []
-    seen = set()
-    for entry in payload.get("data", []):
-        if not isinstance(entry, dict):
-            continue
-        model_id = entry.get("id")
-        if not isinstance(model_id, str) or not model_id:
-            continue
-        if model_id not in seen:
-            seen.add(model_id)
-            models.append(model_id)
-    return models
+    return _fetch_gateway_models(base_url, key, timeout)
 
 
 def fetch_morse_models(
@@ -223,24 +234,9 @@ def fetch_morse_models(
         api_url
         or os.environ.get("MORSE_API_URL")
         or "https://inference.trymorse.ai/v1"
-    ).rstrip("/")
+    )
     key = api_key if api_key is not None else os.environ.get("MORSE_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
-    models = []
-    seen = set()
-    for entry in payload.get("data", []):
-        if not isinstance(entry, dict):
-            continue
-        model_id = entry.get("id")
-        if not isinstance(model_id, str) or not model_id:
-            continue
-        if model_id not in seen:
-            seen.add(model_id)
-            models.append(model_id)
-    return models
+    return _fetch_gateway_models(base_url, key, timeout)
 
 
 def fetch_nodecode_models(
@@ -253,27 +249,15 @@ def fetch_nodecode_models(
         api_url
         or os.environ.get("NODECODE_API_URL")
         or "https://api.nodecode.ai/v1"
-    ).rstrip("/")
+    )
     key = api_key if api_key is not None else os.environ.get("NODECODE_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
-    models = []
-    seen = set()
-    for entry in payload.get("data", []):
-        if not isinstance(entry, dict):
-            continue
+
+    def is_chat(entry):
         kind = entry.get("kind")
-        if isinstance(kind, str) and kind and kind.lower() != "chat":
-            continue
-        model_id = entry.get("id")
-        if not isinstance(model_id, str) or not model_id:
-            continue
-        if model_id not in seen:
-            seen.add(model_id)
-            models.append(model_id)
-    return models
+        return not isinstance(kind, str) or not kind or kind.lower() == "chat"
+
+    return _fetch_gateway_models(base_url, key, timeout, is_chat)
+
 
 def get_data_dir() -> str:
     """Get the data directory."""
