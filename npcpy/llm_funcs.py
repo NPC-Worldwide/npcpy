@@ -307,6 +307,7 @@ def resolve_model_provider(
     if getattr(npc, "provider", None) == "anubisrouter":
         npc = None
     if getattr(team, "provider", None) == "anubisrouter":
+        team = None
     if provider == "sidehop" or (provider is None and p == "sidehop"):
         # An explicit provider can differ from the NPC or team's usual provider.
         for source in (npc, team):

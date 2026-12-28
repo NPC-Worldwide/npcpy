@@ -116,6 +116,9 @@ def resolve_anubis_router_settings(model=None, api_url=None, api_key=None):
         model or ANUBIS_ROUTER_DEFAULT_MODEL,
         api_url or os.environ.get("ANUBIS_ROUTER_API_URL") or "https://api.anubisrouter.com/v1",
         api_key or os.environ.get("ANUBIS_ROUTER_API_KEY"),
+    )
+
+
 def resolve_sidehop_settings(model=None, api_url=None, api_key=None):
     """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
     return (
