@@ -199,3 +199,104 @@ def generate_video_veo3(
     generated_video.video.save(output_path)
     
     return output_path
+
+
+def generate_video_loopling(
+    prompt: str,
+    model: str = "seedance-2.6-flash",
+    output_path: str = "",
+    api_key: str = "",
+    resolution: str = "720p",
+    duration: int = 5,
+    aspect_ratio: str = "16:9",
+    idempotency_key: str = "",
+    poll_interval: float = 5.0,
+):
+    """Generate a loopling video and wait for its asynchronous result.
+
+    An error that names an idempotency_key means the clip may exist: call again with
+    that key and the same settings to collect it. The same key never starts a second clip.
+    """
+    import os
+    import time
+    import uuid
+    from datetime import datetime
+    import requests
+
+    token = (api_key or os.environ.get("LOOPLING_API_KEY") or "").strip()
+    if not token:
+        raise ValueError("A loopling API key is required")
+    if not prompt or not prompt.strip():
+        raise ValueError("prompt must not be empty")
+
+    url = "https://loopling.ai/v1/video/generations"
+    headers = {"Authorization": f"Bearer {token}"}
+    key = idempotency_key or str(uuid.uuid4())
+    collect = f"To collect it, call generate_video_loopling with the same settings and idempotency_key={key!r}."
+    payload = {
+        "model": model,
+        "prompt": prompt,
+        "resolution": resolution,
+        "duration": int(duration),
+        "aspect_ratio": aspect_ratio,
+        "metadata": {"client": "npcpy"},
+    }
+
+    def call(send, *args, **kwargs):
+        """Return the HTTP status, the JSON answer and loopling's error message, if any."""
+        try:
+            response = send(*args, timeout=60, **kwargs)
+            answer = response.json()
+            error = answer.get("error") or {}
+            return response.status_code, answer, str(error.get("message") or "")[:500]
+        except (requests.RequestException, ValueError, AttributeError):
+            return 0, {}, ""  # connection lost, or a page that is not loopling's
+
+    print(f"Requesting a loopling video, idempotency_key={key}")
+    for attempt in range(4):
+        if attempt:
+            time.sleep(poll_interval * 2 ** (attempt - 1))
+        code, task, message = call(
+            requests.post, url, headers={**headers, "Idempotency-Key": key}, json=payload
+        )
+        if task.get("id"):
+            break
+        # A refusal is final and free. After a lost answer it says nothing about the first request.
+        if message and code not in (409, 500) and attempt == 0:
+            raise RuntimeError(f"loopling refused the video: {message}")
+    else:
+        raise RuntimeError(
+            f"No clear answer from loopling, the clip may exist. {collect} Last answer: {message or 'none'}"
+        )
+
+    task_url, started, limit = f"{url}/{task['id']}", time.monotonic(), 3600
+    while task["status"] != "succeeded":
+        if task["status"] in {"failed", "cancelled"}:
+            raise RuntimeError(f"loopling video {task['status']}: {message}")
+        if task.get("deadline_at"):
+            created, deadline = (
+                datetime.fromisoformat(task[name].replace("Z", "+00:00"))
+                for name in ("created_at", "deadline_at")
+            )
+            limit = (deadline - created).total_seconds() + 60
+        if time.monotonic() - started > limit:
+            raise TimeoutError(f"Timed out waiting for loopling video {task['id']}. {collect}")
+        time.sleep(max(poll_interval, task.get("estimated_seconds", 0) / 10))
+        code, answer, message = call(requests.get, task_url, headers=headers)
+        if code in (401, 403, 404):
+            raise RuntimeError(f"Lost track of loopling video {task['id']}: {message} {collect}")
+        if answer.get("status"):
+            task = answer
+
+    if not output_path:
+        output_path = _default_video_path(prompt, "loopling")
+    try:
+        video_response = requests.get(task["video"]["url"], timeout=120)
+        video_response.raise_for_status()
+        with open(output_path, "wb") as output_file:
+            output_file.write(video_response.content)
+    except (OSError, KeyError) as error:
+        raise RuntimeError(
+            f"loopling video {task['id']} is ready but was not saved ({type(error).__name__}). {collect}"
+        ) from error
+    return output_path

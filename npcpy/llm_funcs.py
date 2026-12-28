@@ -38,7 +38,7 @@ from npcpy.npc_sysenv import (
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
 from npcpy.gen.decision import decision_request
 from npcpy.gen.image_gen import generate_image
-from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax
+from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax, generate_video_loopling
 
 from datetime import datetime 
 
@@ -133,6 +133,15 @@ def gen_video(
         output_path = generate_video_minimax(
             prompt=prompt,
             model=model or "MiniMax-H3",
+            output_path=output_path,
+            api_key=api_key,
+        )
+        return {"output": f"Video generated at {output_path}", "messages": messages}
+
+    if provider == "loopling":
+        output_path = generate_video_loopling(
+            prompt=prompt,
+            model=model or "seedance-2.6-flash",
             output_path=output_path,
             api_key=api_key,
         )
