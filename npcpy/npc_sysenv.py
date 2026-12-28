@@ -39,6 +39,7 @@ DROPROUTER_DEFAULT_MODEL = "deepseek-v4.1-flash"
 SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
 ANUBIS_ROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 SIDEHOP_DEFAULT_MODEL = "glm-5.3"
+XINDU_DEFAULT_MODEL = "gpt-6.3-astra"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -136,6 +137,16 @@ def resolve_sidehop_settings(model=None, api_url=None, api_key=None):
         model or SIDEHOP_DEFAULT_MODEL,
         api_url or os.environ.get("SIDEHOP_API_URL") or "https://api.sidehop.com/v1",
         api_key or os.environ.get("SIDEHOP_API_KEY"),
+    )
+
+
+def resolve_xindu_settings(model=None, api_url=None, api_key=None):
+    """Resolve only Xindu credentials, including an explicitly blank override."""
+    key = api_key if api_key is not None else os.environ.get("XINDU_API_KEY")
+    return (
+        model or XINDU_DEFAULT_MODEL,
+        api_url or os.environ.get("XINDU_API_URL") or "https://xindu.xyz/v1",
+        (key or "").strip(),
     )
 
 
@@ -257,6 +268,14 @@ def fetch_nodecode_models(
         return not isinstance(kind, str) or not kind or kind.lower() == "chat"
 
     return _fetch_gateway_models(base_url, key, timeout, is_chat)
+
+
+def fetch_xindu_models(api_url=None, api_key=None, timeout: float = 3.5) -> List[str]:
+    """List models available to the configured Xindu key."""
+    _, base_url, key = resolve_xindu_settings(api_url=api_url, api_key=api_key)
+    if not key:
+        return []
+    return _fetch_gateway_models(base_url, key, timeout)
 
 
 def get_data_dir() -> str:
@@ -515,6 +534,22 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
                 nodecode_models = []
             for model_id in nodecode_models or sorted(_PROVIDER_FALLBACK_MODELS["nodecode"]):
                 available_models[model_id] = "nodecode"
+
+        # A project URL alone must not redirect a key from the process environment.
+        xindu_env = env_vars if "XINDU_API_KEY" in env_vars else os.environ
+        xindu_key = xindu_env.get("XINDU_API_KEY", "").strip()
+        if xindu_key:
+            try:
+                xindu_models = fetch_xindu_models(
+                    api_url=xindu_env.get("XINDU_API_URL"),
+                    api_key=xindu_key,
+                    timeout=timeout_seconds,
+                )
+            except (requests.RequestException, ValueError):
+                logging.info("Xindu live model discovery failed")
+            else:
+                for model_id in xindu_models:
+                    available_models.setdefault(model_id, "xindu")
     try:
         import ollama
         timeout_seconds = 5.0
@@ -560,7 +595,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
             logging.info(f"Error scanning GGUF directory {scan_dir}: {e}")
 
     try:
-        import requests
         response = requests.get('http://127.0.0.1:1234/v1/models', timeout=1)
         if response.ok:
             data = response.json()
@@ -571,7 +605,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
         logging.debug(f"LM Studio not available: {e}")
 
     try:
-        import requests
         response = requests.get('http://127.0.0.1:8080/v1/models', timeout=1)
         if response.ok:
             data = response.json()
@@ -617,7 +650,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
         logging.debug(f"llama-cpp-python not available: {e}")
 
     try:
-        import requests
         response = requests.get('http://127.0.0.1:8000/v1/models', timeout=1)
         if response.ok:
             data = response.json()
@@ -632,7 +664,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
         logging.debug(f"OMLX server not available: {e}")
 
     try:
-        import requests
         response = requests.get('http://127.0.0.1:5000/v1/models', timeout=1)
         if response.ok:
             data = response.json()

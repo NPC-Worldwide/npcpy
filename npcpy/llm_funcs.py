@@ -37,6 +37,7 @@ from npcpy.npc_sysenv import (
     resolve_scrokroad_settings,
     resolve_anubis_router_settings,
     resolve_sidehop_settings,
+    resolve_xindu_settings,
 )
 
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
@@ -340,6 +341,22 @@ def resolve_model_provider(
     if getattr(npc, "provider", None) == "sidehop":
         npc = None
     if getattr(team, "provider", None) == "sidehop":
+        team = None
+    if provider == "xindu" or (provider is None and p == "xindu"):
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "xindu":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                if api_key is None:
+                    api_key = getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_xindu_settings(model, api_url, api_key)
+        return m, "xindu", a_url, a_key
+    # Keep saved Xindu credentials out of runs that select another provider.
+    if p == "xindu":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "xindu":
+        npc = None
+    if getattr(team, "provider", None) == "xindu":
         team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
         a_url = npc.api_url

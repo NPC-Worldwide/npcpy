@@ -11,6 +11,7 @@ from npcpy.npc_sysenv import (
     resolve_anubis_router_settings,
     resolve_droprouter_settings,
     resolve_sidehop_settings,
+    resolve_xindu_settings,
 )
 import base64
 import json
@@ -2712,6 +2713,11 @@ def get_litellm_response(
         model, api_url, api_key = resolve_sidehop_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("Sidehop requires SIDEHOP_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "xindu":
+        model, api_url, api_key = resolve_xindu_settings(model, api_url, api_key)
+        if not api_key:
+            raise ValueError("Xindu requires XINDU_API_KEY or an explicit api_key.")
         provider = "openai"
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")
