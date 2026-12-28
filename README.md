@@ -1237,6 +1237,18 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>DropRouter</summary>
+
+Set `DROPROUTER_API_KEY` and use `provider="droprouter"` for chat completions via [DropRouter](https://droprouter.com), a prepaid API for models from several labs on one key. The default model is `deepseek-v4.1-flash`; pass any other chat model ID from the public model list (`GET https://droprouter.com/v1/models`, no key needed), for example `glm-5.4`. DropRouter passes each request to a third-party supplier that runs the model.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="droprouter", model="deepseek-v4.1-flash")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://droprouter.com/v1`; set `DROPROUTER_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Per-model prices are on the [models page](https://droprouter.com/models). See the [docs](https://droprouter.com/docs).
 <details><summary>HaryAI</summary>
 
 Set `HARYAI_API_KEY` and use `provider="haryai"` with a model ID from HaryAI's model list (`GET https://api.haryai.com/v1/models` with your key), for example `deepseek-flash` (default), `claude-sonnet-5-6` or `gpt-6.2-sol`. IDs have no vendor prefix. HaryAI is a third-party gateway. Requests go to the OpenAI-compatible Base URL `https://api.haryai.com/v1`; set `HARYAI_API_URL` to override it. Usage is prepaid; keys are created in the [dashboard](https://haryai.com/en/dashboard). See the [docs](https://haryai.com/en/docs/api).

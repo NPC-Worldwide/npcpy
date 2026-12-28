@@ -7,6 +7,7 @@ from npcpy.npc_sysenv import (
     HARYAI_DEFAULT_MODEL,
     resolve_kunavo_settings, resolve_bf16_settings,
     resolve_opendesign_settings, resolve_scrokroad_settings,
+    resolve_droprouter_settings,
     resolve_sidehop_settings,
 )
 import base64
@@ -2675,6 +2676,11 @@ def get_litellm_response(
         model, api_url, api_key = resolve_opendesign_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("OpenDesign Router requires OPENDESIGN_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "droprouter":
+        model, api_url, api_key = resolve_droprouter_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("DropRouter requires DROPROUTER_API_KEY or an explicit api_key.")
         provider = "openai"
     if provider == "scrokroad":
         model, api_url, api_key = resolve_scrokroad_settings(model, api_url, api_key)
