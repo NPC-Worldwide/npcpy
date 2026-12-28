@@ -28,17 +28,19 @@ from npcpy.npc_sysenv import (
     NODECODE_DEFAULT_MODEL,
     AIRUB_DEFAULT_MODEL,
     HOPSCOTCH_DEFAULT_MODEL,
+    HARYAI_DEFAULT_MODEL,
     resolve_kunavo_settings,
     resolve_bf16_settings,
     resolve_opendesign_settings,
     resolve_droprouter_settings,
     resolve_scrokroad_settings,
+    resolve_sidehop_settings,
 )
 
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
 from npcpy.gen.decision import decision_request
 from npcpy.gen.image_gen import generate_image
-from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax
+from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax, generate_video_loopling
 
 from datetime import datetime 
 
@@ -133,6 +135,15 @@ def gen_video(
         output_path = generate_video_minimax(
             prompt=prompt,
             model=model or "MiniMax-H3",
+            output_path=output_path,
+            api_key=api_key,
+        )
+        return {"output": f"Video generated at {output_path}", "messages": messages}
+
+    if provider == "loopling":
+        output_path = generate_video_loopling(
+            prompt=prompt,
+            model=model or "seedance-2.6-flash",
             output_path=output_path,
             api_key=api_key,
         )
@@ -280,6 +291,22 @@ def resolve_model_provider(
         npc = None
     if getattr(team, "provider", None) == "scrokroad":
         team = None
+    if provider == "sidehop" or (provider is None and p == "sidehop"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "sidehop":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_sidehop_settings(model, api_url, api_key)
+        return m, "sidehop", a_url, a_key
+    # Switching away from Sidehop must not carry its key or URL into a different run.
+    if p == "sidehop":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "sidehop":
+        npc = None
+    if getattr(team, "provider", None) == "sidehop":
+        team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
         a_url = npc.api_url
     if a_url is None and team is not None and getattr(team, 'api_url', None) is not None:
@@ -397,6 +424,11 @@ def resolve_model_provider(
             m = HOPSCOTCH_DEFAULT_MODEL
         a_url = a_url or os.environ.get("HOPSCOTCH_API_URL") or "https://api.hopscotchlabs.ai/v1"
         a_key = a_key or os.environ.get("HOPSCOTCH_API_KEY")
+    if p == "haryai":
+        if m is None:
+            m = HARYAI_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("HARYAI_API_URL") or "https://api.haryai.com/v1"
+        a_key = a_key or os.environ.get("HARYAI_API_KEY")
     return m, p, a_url, a_key
 
 

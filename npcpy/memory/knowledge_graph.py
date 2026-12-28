@@ -391,8 +391,12 @@ def kg_sleep_process(existing_kg,
             other_facts = [f for f in facts_map.values() if f['statement'] != fact_to_check['statement']]
             consolidation_result = consolidate_facts_llm(fact_to_check, other_facts, model, provider, npc, context)
             if consolidation_result.get('decision') == 'redundant':
-                logger.info(f"Pruning redundant fact: '{fact_to_check['statement'][:80]}...'")
-                del facts_map[fact_to_check['statement']]
+                pruned = fact_to_check['statement']
+                logger.info(f"Pruning redundant fact: '{pruned[:80]}...'")
+                del facts_map[pruned]
+                # The link searches read these, so a link would bring the fact back.
+                fact_links.pop(pruned, None)
+                fact_to_fact_links = {link for link in fact_to_fact_links if pruned not in link}
 
         elif op == 'deepen' and facts_map:
             logger.info("Running 'deepen' operation...")

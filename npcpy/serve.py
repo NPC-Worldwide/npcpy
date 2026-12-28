@@ -118,6 +118,7 @@ from npcpy.streaming import (
     accumulate_tool_call_deltas,
     mcp_content_text,
     create_jinx_stream,
+    INVALID_TOOL_ARGUMENTS,
 )
 import json
 import os
@@ -256,12 +257,19 @@ class MCPClientNPC:
         self._exit_stack = AsyncExitStack()
         if "url" in server_spec:
             url = server_spec["url"]
+            if isinstance(url, str):
+                url = os.path.expandvars(url)
             self.server_script_path = url
             transport = server_spec.get("transport", "sse")
             if not isinstance(transport, str):
                 raise ValueError("MCP remote transport must be 'sse' or 'streamable-http'")
             transport = transport.strip().lower()
             headers = server_spec.get("headers")
+            if isinstance(headers, dict):
+                headers = {
+                    k: os.path.expandvars(v) if isinstance(v, str) else v
+                    for k, v in headers.items()
+                }
 
             if transport == "sse":
                 from mcp.client.sse import sse_client
@@ -1379,6 +1387,33 @@ def create_kg_population():
         mgr.initialize()
         if seed_from_kg:
             import copy as _copy
+            store_paths = data.get('storePaths') or None
+            concepts_df, facts_df, links_df = load_kg_data(store_paths)
+            facts = [{"statement": row.get('statement', '')} for _, row in facts_df.iterrows()]
+            concepts = [{"name": row.get('name', '')} for _, row in concepts_df.iterrows()]
+            concept_links = []
+            fact_to_concept_links = {}
+            fact_to_fact_links = []
+            for _, row in links_df.iterrows():
+                src = row.get('source')
+                tgt = row.get('target')
+                if not src or not tgt:
+                    continue
+                ltype = row.get('link_type', '')
+                if ltype == 'concept_to_concept':
+                    concept_links.append([src, tgt])
+                elif ltype in ('fact_to_concept', 'memory_to_concept'):
+                    fact_to_concept_links.setdefault(src, []).append(tgt)
+                else:
+                    fact_to_fact_links.append([src, tgt])
+            existing = {
+                'generation': 0,
+                'facts': facts,
+                'concepts': concepts,
+                'concept_links': concept_links,
+                'fact_to_concept_links': fact_to_concept_links,
+                'fact_to_fact_links': fact_to_fact_links,
+            }
             for ind in mgr.ga.population:
                 ind.kg_data = _copy.deepcopy(existing)
         save_population(engine, population_id, name, mgr)
@@ -5339,7 +5374,11 @@ def stream():
                         try:
                             tool_args = json.loads(tool_args) if tool_args.strip() else {}
                         except json.JSONDecodeError:
-                            tool_args = {}
+                            tool_content = INVALID_TOOL_ARGUMENTS.format(tool_name)
+                            messages.append({"role": "tool", "tool_call_id": tool_id, "name": tool_name, "content": tool_content})
+                            tool_results.append({"name": tool_name, "tool_call_id": tool_id, "content": tool_content})
+                            yield {"type": "tool_error", "name": tool_name, "id": tool_id, "error": tool_content}
+                            continue
                     executor = tool_executors.get(tool_name)
                     cmd_key = _build_command_key(tool_name, tool_args)
                     perm = _check_tool_permission(tool_name, tool_args, executor, session_grants, team_object)
@@ -6283,6 +6322,16 @@ extension_map = {
 @app.route("/api/health", methods=["GET"])
 def health_check():
     return jsonify({"status": "ok", "error": None})
+def _cut_reason(reply):
+    """Why the provider cut `reply` (a response or a stream chunk) short, or None if it did not."""
+    get = reply.get if hasattr(reply, "get") else lambda key: getattr(reply, key, None)
+    choices = get("choices")
+    if choices:
+        choice = choices[0]
+        reason = choice.get("finish_reason") if isinstance(choice, dict) else getattr(choice, "finish_reason", None)
+    else:
+        reason = get("done_reason")  # Ollama
+    return reason if reason in ("length", "content_filter") else None
 @app.route("/v1/chat/completions", methods=["POST"])
 def openai_chat_completions():
     """
@@ -6367,7 +6416,9 @@ def openai_chat_completions():
                         response = response.get("response") or response.get("output") or ""
                     if isinstance(response, str):
                         response = [response]
+                    finish_reason = "stop"
                     for chunk in response:
+                        finish_reason = _cut_reason(chunk) or finish_reason
                         if isinstance(chunk, str):
                             delta_content = chunk
                         elif isinstance(chunk, dict):
@@ -6405,7 +6456,7 @@ def openai_chat_completions():
                         "choices": [{
                             "index": 0,
                             "delta": {},
-                            "finish_reason": "stop"
+                            "finish_reason": finish_reason
                         }]
                     }
                     yield f"data: {json.dumps(final_chunk)}\n\n"
@@ -6448,6 +6499,7 @@ def openai_chat_completions():
                 content = response.get("response") or response.get("output") or str(response)
             else:
                 content = str(response)
+            raw_response = response.get("raw_response") if isinstance(response, dict) else response
             usage = response.get("usage") if isinstance(response, dict) else None
             prompt_tokens = usage.get("input_tokens", 0) if usage else -1
             completion_tokens = usage.get("output_tokens", 0) if usage else -1
@@ -6462,7 +6514,7 @@ def openai_chat_completions():
                         "role": "assistant",
                         "content": content
                     },
-                    "finish_reason": "stop"
+                    "finish_reason": _cut_reason(raw_response) or "stop"
                 }],
                 "usage": {
                     "prompt_tokens": prompt_tokens,

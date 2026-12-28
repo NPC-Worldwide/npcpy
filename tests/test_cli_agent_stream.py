@@ -102,3 +102,97 @@ def test_run_cli_agent_claude_resumes_existing_session(monkeypatch):
     assert "--session-id" not in cmd
     assert "--system-prompt" not in cmd
     assert result["session_id"] == "s-claude"
+
+
+def test_stream_parsers_tolerate_null_json_fields():
+    claude = cli_agent._ClaudeStreamParser()
+    for line in [
+        "null",
+        json.dumps({"type": "system", "session_id": "s-claude"}),
+        json.dumps({"type": "assistant", "message": None}),
+        json.dumps({"type": "assistant", "message": {"content": None}}),
+        json.dumps({"type": "assistant", "message": {"content": [None, {"type": "text", "text": None}, {"type": "text", "text": "hello"}]}}),
+        json.dumps({"type": "result", "result": None, "total_cost_usd": None, "usage": None}),
+        json.dumps({"type": "result", "result": "done", "total_cost_usd": None, "usage": {"input_tokens": None, "output_tokens": 5}}),
+    ]:
+        claude.feed(line)
+    res = claude.finalize()
+    assert res.text == "done"
+    assert res.session_id == "s-claude"
+    assert res.cost == 0.0
+    assert res.usage == {"input_tokens": 0, "output_tokens": 5}
+
+    opencode = cli_agent._OpencodeStreamParser()
+    for line in [
+        "null",
+        json.dumps({"type": "text", "sessionID": "s-oc", "part": None}),
+        json.dumps({"type": "text", "sessionID": "s-oc", "part": {"text": None}}),
+        json.dumps({"type": "text", "sessionID": "s-oc", "part": {"text": "ok"}}),
+        json.dumps({"type": "step_finish", "sessionID": "s-oc", "part": None}),
+        json.dumps({"type": "step_finish", "sessionID": "s-oc", "part": {"tokens": None, "cost": None}}),
+        json.dumps({"type": "step_finish", "sessionID": "s-oc", "part": {"tokens": {"input": None, "output": 7}, "cost": None}}),
+    ]:
+        opencode.feed(line)
+    res = opencode.finalize()
+    assert res.text == "ok"
+    assert res.session_id == "s-oc"
+    assert res.cost == 0.0
+    assert res.usage == {"input_tokens": 0, "output_tokens": 7}
+
+    codex = cli_agent._CodexStreamParser()
+    for line in [
+        "null",
+        json.dumps({"type": "thread.started", "thread_id": "s-codex"}),
+        json.dumps({"type": "item.completed", "item": None}),
+        json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": None}}),
+        json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "ok"}}),
+        json.dumps({"type": "turn.completed", "usage": None}),
+        json.dumps({"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": None}}),
+    ]:
+        codex.feed(line)
+    res = codex.finalize()
+    assert res.text == "ok"
+    assert res.session_id == "s-codex"
+    assert res.usage == {"input_tokens": 3, "output_tokens": 0}
+
+    kimi = cli_agent._KimiStreamParser()
+    for line in [
+        "null",
+        json.dumps({"type": "system", "session_id": "s-kimi"}),
+        json.dumps({"type": "text", "text": None}),
+        json.dumps({"type": "text", "text": "ok"}),
+        json.dumps({"type": "usage", "input_tokens": None, "output_tokens": 4}),
+    ]:
+        kimi.feed(line)
+    res = kimi.finalize()
+    assert res.text == "ok"
+    assert res.session_id == "s-kimi"
+    assert res.usage == {"input_tokens": 0, "output_tokens": 4}
+
+
+def test_run_subprocess_parsed_does_not_abort_on_null_fields(monkeypatch):
+    import io
+
+    lines = [
+        json.dumps({"type": "system", "session_id": "s-claude"}),
+        json.dumps({"type": "assistant", "message": None}),
+        json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "All good."}]}}),
+        json.dumps({"type": "result", "result": "All good.", "total_cost_usd": None, "usage": None}),
+    ]
+
+    class FakeProc:
+        def __init__(self):
+            self.stdout = io.StringIO("\n".join(lines) + "\n")
+            self.returncode = 0
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(cli_agent.subprocess, "Popen", lambda *a, **kw: FakeProc())
+
+    result = cli_agent._run_subprocess_parsed(["claude"], cli_agent._ClaudeStreamParser())
+    assert result["response"] == "All good."
+    assert result["output"] == "All good."
+    assert result["session_id"] == "s-claude"
+    assert result["cost"] == 0.0
+    assert result["usage"] == {"input_tokens": 0, "output_tokens": 0}

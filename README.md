@@ -1249,6 +1249,21 @@ print(response["response"])
 ```
 
 The default OpenAI-compatible base URL is `https://droprouter.com/v1`; set `DROPROUTER_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Per-model prices are on the [models page](https://droprouter.com/models). See the [docs](https://droprouter.com/docs).
+<details><summary>HaryAI</summary>
+
+Set `HARYAI_API_KEY` and use `provider="haryai"` with a model ID from HaryAI's model list (`GET https://api.haryai.com/v1/models` with your key), for example `deepseek-flash` (default), `claude-sonnet-5-6` or `gpt-6.2-sol`. IDs have no vendor prefix. HaryAI is a third-party gateway. Requests go to the OpenAI-compatible Base URL `https://api.haryai.com/v1`; set `HARYAI_API_URL` to override it. Usage is prepaid; keys are created in the [dashboard](https://haryai.com/en/dashboard). See the [docs](https://haryai.com/en/docs/api).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="deepseek-flash", provider="haryai")
+print(response["response"])
+```
+
+The same provider name and key work in `gen_image`. The default is `gpt-image-2.6-flare`; for the [other image models](https://haryai.com/en/docs/image), pass both `width` and `height`.
+
+```python
+image, = gen_image("Alpine lake at sunrise", model="gpt-image-2.6-flare", provider="haryai", width=1536, height=1024)
+image.save("lake.png")
+```
 
 </details>
 <details><summary>Hopscotch</summary>
@@ -1303,6 +1318,20 @@ Set `LLMTR_API_KEY` and use `provider="llmtr"` with a `vendor/model` ID from LLM
 response = get_llm_response("Say hello in one short sentence.", model="qwen/qwen3.8-flash", provider="llmtr")
 print(response["response"])
 ```
+
+</details>
+<details><summary>loopling</summary>
+
+Video only. Set [`LOOPLING_API_KEY`](https://loopling.ai/developers/keys) and use `provider="loopling"` in `gen_video` with a video model ID from the [loopling API](https://loopling.ai/developers)'s public model list (`GET https://loopling.ai/v1/models`, no key needed), for example `seedance-2.6-flash` (default), `happywan` or `pixverse-v7`. Each video is billed to your loopling balance.
+
+```python
+from npcpy.llm_funcs import gen_video
+
+result = gen_video("A paper boat drifting down a rainy street", model="seedance-2.6-flash", provider="loopling")
+print(result["output"])
+```
+
+See the [video guide](https://npcpy.readthedocs.io/en/latest/guides/image-audio-video/#loopling) for resolution, length and aspect ratio.
 
 </details>
 <details><summary>MiniMax</summary>
@@ -1412,6 +1441,7 @@ response = get_llm_response("Say hello in one short sentence.", model="openai/gp
 print(response["response"])
 ```
 
+</details>
 <details><summary>Scrokroad</summary>
 
 Set `SCROKROAD_API_KEY` and select `provider="scrokroad"` for chat completions via [Scrokroad](https://scrokroad.com), an OpenAI-compatible API for open-weight models, including uncensored variants (refusal behaviour removed from the weights; use is governed by the [Acceptable Use Policy](https://scrokroad.com/acceptable-use)). The default model is `deepseek-v4.1-flash-uncensored`; other IDs from the model list (`GET https://api.scrokroad.com/v1/models` with your key) include `qwen4-35b-uncensored`, `glm-5.3-flash-uncensored` and `kimi-k3.1-pro`.
@@ -1424,6 +1454,20 @@ print(response["response"])
 ```
 
 The default OpenAI-compatible base URL is `https://api.scrokroad.com/v1`; set `SCROKROAD_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Usage is billed per token from prepaid USD credits; see the [docs](https://scrokroad.com/docs) and [models page](https://scrokroad.com/models).
+
+</details>
+<details><summary>Sidehop</summary>
+
+Set `SIDEHOP_API_KEY` and use `provider="sidehop"` for chat completions via [Sidehop](https://sidehop.com/), an OpenAI-compatible API for open and uncensored models. The default model is `glm-5.3`; other IDs from the public model list (`GET https://api.sidehop.com/v1/models`, no key needed) include `gpt-oss-20b`, `deepseek-v4.1-flash-1214` and `deepseek-v4.1-flash-1214-uncensored`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="sidehop", model="glm-5.3")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.sidehop.com/v1`; set `SIDEHOP_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Keys are created on the [API keys page](https://sidehop.com/dashboard/settings/keys/); see the [docs](https://sidehop.com/docs/) and [models page](https://sidehop.com/models/).
 
 </details>
 <details><summary>Straitly</summary>
@@ -1458,7 +1502,7 @@ print(response["response"])
 </details>
 <details><summary>MartLLM</summary>
 
-Set `UBERLLM_API_KEY` and use `provider="uberllm"` with a `vendor/model` ID from MartLLM's public model list (`GET https://api.martllm.com/v1/models`), for example `deepseek/deepseek-v4.1-flash`, `openai/gpt-5.4-mini` or `anthropic/claude-sonnet-4.6`. Requests go to the OpenAI-compatible base URL `https://api.martllm.com/v1`; set `UBERLLM_API_URL` to override it. Usage is prepaid and billed per request (failed requests are not billed); per-model prices are on the [model list](https://martllm.com/models) and keys are created at [martllm.com/signup](https://martllm.com/signup). See the [quickstart](https://martllm.com/docs/quickstart).
+Set `UBERLLM_API_KEY` and use `provider="uberllm"` with a `vendor/model` ID from MartLLM's public model list (`GET https://api.martllm.com/v1/models`), for example `deepseek/deepseek-v4.1-flash`, `google/gemini-3.7-flash` or `deepseek/deepseek-v4-pro`. Requests go to the OpenAI-compatible base URL `https://api.martllm.com/v1`; set `UBERLLM_API_URL` to override it. Usage is prepaid and billed per request (failed requests are not billed); per-model prices are on the [model list](https://martllm.com/models) and keys are created at [martllm.com/signup](https://martllm.com/signup). See the [quickstart](https://martllm.com/docs/quickstart).
 
 ```python
 response = get_llm_response("Say hello in one short sentence.", model="deepseek/deepseek-v4.1-flash", provider="uberllm")
