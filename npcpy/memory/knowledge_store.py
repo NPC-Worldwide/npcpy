@@ -10,6 +10,9 @@ from npcpy.llm_funcs import get_facts
 
 DEFAULT_KNOWLEDGE_FILE = ".knowledge.yaml"
 
+# One lock per file, shared by every KnowledgeStore that points at it.
+_FILE_LOCKS: Dict[str, Any] = {}
+
 
 def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -38,7 +41,7 @@ class KnowledgeStore:
         self.directory = os.path.abspath(directory)
         self.filename = filename or DEFAULT_KNOWLEDGE_FILE
         self.file_path = os.path.join(self.directory, self.filename)
-        self._lock = threading.RLock()
+        self._lock = _FILE_LOCKS.setdefault(os.path.realpath(self.file_path), threading.RLock())
         self._log_sink: Optional[_LogSink] = None
 
     def _set_log_sink(self, sink: Optional[_LogSink]):
@@ -51,22 +54,26 @@ class KnowledgeStore:
             print(message)
 
     def load(self) -> Dict[str, Any]:
+        """Return the store's data, or an empty template if there is none yet.
+
+        Raises if the file exists but can't be read. Returning an empty store
+        there would let the next save replace everything in the file.
+        """
         if not os.path.exists(self.file_path):
             return self._empty_template()
         with self._lock:
-            try:
-                with open(self.file_path, "r", encoding="utf-8") as f:
-                    data = yaml.safe_load(f)
-                if not isinstance(data, dict):
-                    return self._empty_template()
-                data.setdefault("memories", [])
-                data.setdefault("knowledge", [])
-                data.setdefault("concepts", [])
-                data.setdefault("links", [])
-                data.setdefault("scanned_files", {})
-                return data
-            except Exception:
-                return self._empty_template()
+            with open(self.file_path, "r", encoding="utf-8") as f:
+                data = yaml.safe_load(f)
+        if data is None:
+            return self._empty_template()
+        if not isinstance(data, dict):
+            raise ValueError(f"{self.file_path} is not a YAML mapping")
+        data.setdefault("memories", [])
+        data.setdefault("knowledge", [])
+        data.setdefault("concepts", [])
+        data.setdefault("links", [])
+        data.setdefault("scanned_files", {})
+        return data
 
     def save(self, data: Dict[str, Any]):
         data["updated_at"] = _utcnow()
@@ -132,23 +139,25 @@ class KnowledgeStore:
             "source_id": source_id,
         }
         mem.update(kwargs)
-        data = self.load()
-        data["memories"].append(mem)
-        self.save(data)
+        with self._lock:
+            data = self.load()
+            data["memories"].append(mem)
+            self.save(data)
         return mem_id
 
     def update_memory(self, mem_id: str, status: str, final_memory: str = None) -> bool:
-        data = self.load()
-        changed = False
-        for mem in data.get("memories", []):
-            if mem.get("id") == mem_id:
-                mem["status"] = status
-                if final_memory is not None:
-                    mem["final_memory"] = final_memory
-                changed = True
-                break
-        if changed:
-            self.save(data)
+        with self._lock:
+            data = self.load()
+            changed = False
+            for mem in data.get("memories", []):
+                if mem.get("id") == mem_id:
+                    mem["status"] = status
+                    if final_memory is not None:
+                        mem["final_memory"] = final_memory
+                    changed = True
+                    break
+            if changed:
+                self.save(data)
         return changed
 
     def append_link(self, from_mem: str, to_mem: str, relation: str, agent: str = "") -> str:
@@ -160,9 +169,10 @@ class KnowledgeStore:
             "created_at": _utcnow(),
             "agent": agent,
         }
-        data = self.load()
-        data["knowledge"].append(link)
-        self.save(data)
+        with self._lock:
+            data = self.load()
+            data["knowledge"].append(link)
+            self.save(data)
         return link["id"]
 
     def get_memories(self, status: str = None, limit: int = None) -> List[Dict[str, Any]]:
@@ -281,6 +291,22 @@ class KnowledgeStore:
             return ""
         return h.hexdigest()
 
+    def _record_scan(self, rel_path: str, entry: Dict[str, Any], memories=()) -> int:
+        """Add one file's scan result to what the store holds now.
+
+        Returns how many memories were added: none if another extraction recorded
+        the same version of the file in the meantime.
+        """
+        with self._lock:
+            data = self.load()
+            if data["scanned_files"].get(rel_path, {}).get("hash") == entry["hash"]:
+                return 0
+            data["memories"].extend(memories)
+            data["scanned_files"][rel_path] = entry
+            data["last_extracted_at"] = _utcnow()
+            self.save(data)
+        return len(memories)
+
     def extract_from_directory(
         self,
         include_extensions=None,
@@ -380,12 +406,9 @@ class KnowledgeStore:
                     fhash = self._file_hash(fpath)
 
                     sub_store = KnowledgeStore(root)
-                    sub_data = sub_store.load()
-                    sub_tracker = sub_data.setdefault("scanned_files", {})
-
                     store_rel_path = os.path.relpath(fpath, root)
 
-                    prev = sub_tracker.get(store_rel_path, {})
+                    prev = sub_store.load()["scanned_files"].get(store_rel_path, {})
                     if prev.get("hash") == fhash:
                         files_skipped += 1
                         self._log(f"  SKIP  {rel_path}")
@@ -395,30 +418,26 @@ class KnowledgeStore:
                     self._log(f"  SCAN  {rel_path}")
                     text = self._extract_text(fpath)
                     if not text or not text.strip():
-                        sub_tracker[store_rel_path] = {
+                        sub_store._record_scan(store_rel_path, {
                             "hash": fhash,
                             "size": size,
                             "mtime": mtime,
                             "decision": "empty",
                             "scanned_at": _utcnow(),
-                        }
-                        sub_data["last_extracted_at"] = _utcnow()
-                        sub_store.save(sub_data)
+                        })
                         stores_touched.add(root)
                         self._log(f"  EMPTY {rel_path}")
                         continue
 
                     if self._is_noise_file(fpath, text):
                         files_noise += 1
-                        sub_tracker[store_rel_path] = {
+                        sub_store._record_scan(store_rel_path, {
                             "hash": fhash,
                             "size": size,
                             "mtime": mtime,
                             "decision": "noise",
                             "scanned_at": _utcnow(),
-                        }
-                        sub_data["last_extracted_at"] = _utcnow()
-                        sub_store.save(sub_data)
+                        })
                         stores_touched.add(root)
                         self._log(f"  NOISE {rel_path}")
                         continue
@@ -445,6 +464,7 @@ class KnowledgeStore:
                         if not extracted_facts:
                             self._log("    NO FACTS")
 
+                    file_memories = []
                     for fact in extracted_facts:
                         stmt = fact.get("statement", "").strip()
                         if not stmt:
@@ -469,19 +489,16 @@ class KnowledgeStore:
                             "source_id": store_rel_path,
                             "source_hash": fhash,
                         }
-                        sub_data["memories"].append(mem)
-                        new_memories += 1
+                        file_memories.append(mem)
 
-                    sub_tracker[store_rel_path] = {
+                    new_memories += sub_store._record_scan(store_rel_path, {
                         "hash": fhash,
                         "size": size,
                         "mtime": mtime,
                         "decision": "extracted",
                         "scanned_at": _utcnow(),
                         "facts": len(extracted_facts),
-                    }
-                    sub_data["last_extracted_at"] = _utcnow()
-                    sub_store.save(sub_data)
+                    }, file_memories)
                     stores_touched.add(root)
 
         finally:
@@ -517,9 +534,10 @@ class KnowledgeStore:
             "memory_ids": list(memory_ids or []),
             "created_at": _utcnow(),
         }
-        data = self.load()
-        data["concepts"].append(concept)
-        self.save(data)
+        with self._lock:
+            data = self.load()
+            data["concepts"].append(concept)
+            self.save(data)
         return cid
 
     def add_link(self, from_id: str, to_id: str, relation: str, link_type: str = "memory_to_memory") -> str:
@@ -532,9 +550,10 @@ class KnowledgeStore:
             "type": link_type,
             "created_at": _utcnow(),
         }
-        data = self.load()
-        data["links"].append(link)
-        self.save(data)
+        with self._lock:
+            data = self.load()
+            data["links"].append(link)
+            self.save(data)
         return lid
 
     def build_context(self, max_memories: int = 10) -> str:
@@ -620,107 +639,12 @@ class KnowledgeStore:
                 link_facts_facts=True,
             )
 
-        name_to_cid = {c["name"]: c["id"] for c in data.get("concepts", [])}
-        yaml_concepts = data.get("concepts", []) if not full_rebuild else []
-        for c in new_kg.get("concepts", []):
-            cname = c["name"]
-            if cname not in name_to_cid:
-                name_to_cid[cname] = _make_id()
-            cid = name_to_cid[cname]
-            mem_ids = set()
-            for stmt, concept_names in new_kg.get("fact_to_concept_links", {}).items():
-                if cname in concept_names:
-                    for mid in stmt_to_mem_ids.get(stmt, []):
-                        if mid:
-                            mem_ids.add(mid)
-            existing = next((x for x in yaml_concepts if x.get("name") == cname), None)
-            if existing:
-                existing["description"] = c.get("description", existing.get("description", ""))
-                existing["generation"] = c.get("generation", existing.get("generation", 0))
-                if mem_ids:
-                    existing["memory_ids"] = list(set(existing.get("memory_ids", [])) | mem_ids)
-            else:
-                yaml_concepts.append({
-                    "id": cid,
-                    "name": cname,
-                    "description": c.get("description", ""),
-                    "generation": c.get("generation", 0),
-                    "memory_ids": sorted(mem_ids),
-                    "created_at": _utcnow(),
-                })
-
-        seen_links = set()
-        yaml_links = data.get("links", []) if not full_rebuild else []
-        for link in yaml_links:
-            seen_links.add((link.get("from"), link.get("to"), link.get("relation"), link.get("type")))
-
-        for stmt, concept_names in new_kg.get("fact_to_concept_links", {}).items():
-            for mid in stmt_to_mem_ids.get(stmt, []):
-                if not mid:
-                    continue
-                for cname in concept_names:
-                    cid = name_to_cid.get(cname)
-                    if not cid:
-                        continue
-                    key = (mid, cid, "belongs_to", "memory_to_concept")
-                    if key not in seen_links:
-                        seen_links.add(key)
-                        yaml_links.append({
-                            "id": _make_id(),
-                            "from": mid,
-                            "to": cid,
-                            "relation": "belongs_to",
-                            "type": "memory_to_concept",
-                            "created_at": _utcnow(),
-                        })
-
-        for s1, s2 in new_kg.get("fact_to_fact_links", []):
-            for m1 in stmt_to_mem_ids.get(s1, []):
-                if not m1:
-                    continue
-                for m2 in stmt_to_mem_ids.get(s2, []):
-                    if not m2 or m1 == m2:
-                        continue
-                    key = tuple(sorted((m1, m2))) + ("related_to", "memory_to_memory")
-                    if key not in seen_links:
-                        seen_links.add(key)
-                        yaml_links.append({
-                            "id": _make_id(),
-                            "from": m1,
-                            "to": m2,
-                            "relation": "related_to",
-                            "type": "memory_to_memory",
-                            "created_at": _utcnow(),
-                        })
-
-        for c1_name, c2_name in new_kg.get("concept_links", []):
-            c1 = name_to_cid.get(c1_name)
-            c2 = name_to_cid.get(c2_name)
-            if not c1 or not c2 or c1 == c2:
-                continue
-            key = tuple(sorted((c1, c2))) + ("related_to", "concept_to_concept")
-            if key not in seen_links:
-                seen_links.add(key)
-                yaml_links.append({
-                    "id": _make_id(),
-                    "from": c1,
-                    "to": c2,
-                    "relation": "related_to",
-                    "type": "concept_to_concept",
-                    "created_at": _utcnow(),
-                })
-
-        data["concepts"] = yaml_concepts
-        data["links"] = yaml_links
-        data["last_evolved_at"] = _utcnow()
-        self.save(data)
+        stats = self._persist_kg_back(new_kg, stmt_to_mem_ids, full_replace=full_rebuild)
 
         result = {
             "status": "success",
-            "concepts_added": len(yaml_concepts),
-            "links_added": len(yaml_links),
+            **stats,
             "generation": new_kg.get("generation", 0),
-            "last_evolved_at": data["last_evolved_at"],
         }
         if extraction_stats:
             result["extraction"] = extraction_stats
@@ -848,7 +772,13 @@ class KnowledgeStore:
         return facts, stmt_to_mids
 
     def _persist_kg_back(self, new_kg, stmt_to_mids, full_replace=False):
-        data = self.load()
+        with self._lock:
+            data = self.load()
+            stats = self._merge_kg(data, new_kg, stmt_to_mids, full_replace)
+            self.save(data)
+        return stats
+
+    def _merge_kg(self, data, new_kg, stmt_to_mids, full_replace):
         name_to_cid = {c["name"]: c["id"] for c in data.get("concepts", [])}
         yaml_concepts = [] if full_replace else list(data.get("concepts", []))
 
@@ -943,8 +873,11 @@ class KnowledgeStore:
         data["concepts"] = yaml_concepts
         data["links"] = yaml_links
         data["last_evolved_at"] = _utcnow()
-        self.save(data)
-        return {"concepts_added": len(yaml_concepts), "links_added": len(yaml_links)}
+        return {
+            "concepts_added": len(yaml_concepts),
+            "links_added": len(yaml_links),
+            "last_evolved_at": data["last_evolved_at"],
+        }
 
     @staticmethod
     def find_all(root_directory: str) -> List["KnowledgeStore"]:
@@ -980,8 +913,9 @@ class KnowledgeStore:
     @staticmethod
     def init_directory(directory: str) -> "KnowledgeStore":
         store = KnowledgeStore(directory)
-        if not os.path.exists(store.file_path):
-            store.save(store._empty_template())
+        with store._lock:
+            if not os.path.exists(store.file_path):
+                store.save(store._empty_template())
         return store
 
 
