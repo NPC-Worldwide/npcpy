@@ -2583,6 +2583,21 @@ Requirements:
 
         return {"messages": messages, "output": jinx_output}
 
+def agent_tool_names(frontmatter: Dict[str, Any]) -> Optional[List[str]]:
+    """The `jinxes:` or `tools:` names of a markdown agent, or None when it sets none.
+
+    Agent files often write them as `tools: Read, Bash(git diff:*, git log:*)`,
+    so a string is split at the commas outside parentheses.
+    """
+    spec = frontmatter.get('jinxes', frontmatter.get('tools'))
+    if isinstance(spec, str):
+        spec = re.split(r',(?![^()]*\))', spec)
+    if not isinstance(spec, list):
+        return None
+    names = [str(item).strip() for item in spec if item]
+    return [name for name in names if name]
+
+
 class Team:
     def __init__(self,
                     team_path=None,
@@ -3324,9 +3339,7 @@ class Team:
                             model = fm.get('model', model)
                             provider = fm.get('provider', provider)
                             name = fm.get('name', name)
-                            fm_jinxes = fm.get('jinxes', fm.get('tools'))
-                            if isinstance(fm_jinxes, list):
-                                jinxes_spec = [str(s) for s in fm_jinxes if s]
+                            jinxes_spec = agent_tool_names(fm)
                         directive = parts[2].strip()
                     except Exception:
                         directive = content
