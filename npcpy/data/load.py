@@ -77,13 +77,20 @@ def load_docx(file_path):
             parts.extend("\t".join(cell.text for cell in row.cells) for row in table.rows)
     return "\n".join(parts)
 
+def _ungrouped_shapes(shapes):
+    for shape in shapes:
+        if hasattr(shape, "shapes"):
+            yield from _ungrouped_shapes(shape.shapes)
+        else:
+            yield shape
+
 def load_pptx(file_path):
     if Presentation is None:
         raise ImportError("Please install python-pptx to load .pptx files.")
     prs = Presentation(file_path)
     full_text = ""
     for slide in prs.slides:
-        for shape in slide.shapes:
+        for shape in _ungrouped_shapes(slide.shapes):
             if shape.has_table:
                 for row in shape.table.rows:
                     full_text += "\t".join(cell.text for cell in row.cells) + "\n"

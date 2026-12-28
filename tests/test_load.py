@@ -363,6 +363,23 @@ def test_load_pptx_table_text(tmp_path, use_knowledge_store):
     ]
 
 
+def test_load_pptx_text_of_grouped_shapes(tmp_path):
+    pptx = pytest.importorskip("pptx")
+    from npcpy.data.load import load_pptx
+
+    presentation = pptx.Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    slide.shapes.add_textbox(0, 0, 1000000, 300000).text = "Process"
+    group = slide.shapes.add_group_shape()
+    group.shapes.add_textbox(0, 0, 1000000, 300000).text = "Step 1"
+    group.shapes.add_group_shape().shapes.add_textbox(0, 0, 1000000, 300000).text = "Step 2"
+    slide.shapes.add_textbox(0, 0, 1000000, 300000).text = "Done"
+    path = str(tmp_path / "process.pptx")
+    presentation.save(path)
+
+    assert load_pptx(path).splitlines() == ["Process", "Step 1", "Step 2", "Done"]
+
+
 @pytest.mark.slow
 class TestLoadAudio:
     """Test audio file loading - requires faster_whisper (slow, loads model)."""
