@@ -29,11 +29,14 @@ INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
 NODECODE_DEFAULT_MODEL = "nodecode-cyber-v1"
 AIRUB_DEFAULT_MODEL = "claude-sonnet-5-5"
 HOPSCOTCH_DEFAULT_MODEL = "z-ai/glm-5.3"
+HARYAI_DEFAULT_MODEL = "deepseek-flash"
 KUNAVO_DEFAULT_MODEL = "claude-haiku-4-5"
 BF16_DEFAULT_MODEL = "bf16/auto"
 OPENDESIGN_DEFAULT_MODEL = "deepseek-v4.1-flash"
+DROPROUTER_DEFAULT_MODEL = "deepseek-v4.1-flash"
 SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
 ANUBIS_ROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+SIDEHOP_DEFAULT_MODEL = "glm-5.3"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -89,6 +92,15 @@ def resolve_opendesign_settings(model=None, api_url=None, api_key=None):
     )
 
 
+def resolve_droprouter_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or DROPROUTER_DEFAULT_MODEL,
+        api_url or os.environ.get("DROPROUTER_API_URL") or "https://droprouter.com/v1",
+        api_key or os.environ.get("DROPROUTER_API_KEY"),
+    )
+
+
 def resolve_scrokroad_settings(model=None, api_url=None, api_key=None):
     """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
     return (
@@ -104,6 +116,12 @@ def resolve_anubis_router_settings(model=None, api_url=None, api_key=None):
         model or ANUBIS_ROUTER_DEFAULT_MODEL,
         api_url or os.environ.get("ANUBIS_ROUTER_API_URL") or "https://api.anubisrouter.com/v1",
         api_key or os.environ.get("ANUBIS_ROUTER_API_KEY"),
+def resolve_sidehop_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or SIDEHOP_DEFAULT_MODEL,
+        api_url or os.environ.get("SIDEHOP_API_URL") or "https://api.sidehop.com/v1",
+        api_key or os.environ.get("SIDEHOP_API_KEY"),
     )
 
 

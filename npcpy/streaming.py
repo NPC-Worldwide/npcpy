@@ -321,6 +321,9 @@ def mcp_content_text(blocks) -> str:
     )
 
 
+INVALID_TOOL_ARGUMENTS = "Tool '{}' was not run: its arguments are not valid JSON."
+
+
 def execute_tool(tool_name: str, tool_args: dict, tool_id: str,
                  tool_executors: dict, npc=None) -> StreamEvent:
     """Execute a single tool and return a StreamEvent (tool_result or tool_error)."""
@@ -777,7 +780,17 @@ def create_tool_agent_stream(config: StreamConfig,
                 try:
                     tool_args = json.loads(tool_args) if tool_args.strip() else {}
                 except json.JSONDecodeError:
-                    tool_args = {}
+                    # The call was cut or malformed: running it without arguments
+                    # could act on the tool's defaults.
+                    error = INVALID_TOOL_ARGUMENTS.format(tool_name)
+                    yield StreamEvent('tool_error', {'name': tool_name, 'id': tool_id, 'error': error})
+                    messages.append({
+                        'role': 'tool',
+                        'tool_call_id': tool_id,
+                        'name': tool_name,
+                        'content': error,
+                    })
+                    continue
 
             yield StreamEvent('tool_start', {'name': tool_name, 'id': tool_id, 'args': tool_args})
 

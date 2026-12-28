@@ -236,6 +236,35 @@ result = gen_video(
 print(result["output"])  # path to the generated .mp4
 ```
 
+### loopling
+
+Generate video through the [loopling API](https://loopling.ai/developers) with your own [API key](https://loopling.ai/developers/keys), set as `LOOPLING_API_KEY`. Each video is billed to your loopling balance.
+
+```python
+result = gen_video(
+    "A paper boat drifting down a rainy street",
+    model="seedance-2.6-flash",
+    provider="loopling",
+)
+print(result["output"])  # path to the generated .mp4
+```
+
+`GET https://loopling.ai/v1/models` lists the video models with their resolutions, durations and prices, no key needed. `gen_video` asks for 5 seconds at 720p in 16:9; call `generate_video_loopling` for anything else:
+
+```python
+from npcpy.gen.video_gen import generate_video_loopling
+
+path = generate_video_loopling(
+    "A paper boat drifting down a rainy street",
+    model="kling-4.5",
+    resolution="1080p",
+    duration=10,
+    aspect_ratio="9:16",
+)
+```
+
+If the connection is lost after the request, the clip still renders and is charged. The error then names an `idempotency_key`: pass it to `generate_video_loopling` with the same settings to collect that clip instead of paying for a new one. Each request also carries `"metadata": {"client": "npcpy"}`.
+
 Videos are saved to `~/.npcsh/videos/` by default.
 
 ## Audio Generation (Text-to-Speech)

@@ -969,16 +969,18 @@ def wav_to_pcm16(wav_data: bytes) -> tuple:
 
     pos = 12
     sample_rate = 24000
-    while pos < len(wav_data) - 8:
+    while pos + 8 <= len(wav_data):
         chunk_id = wav_data[pos:pos+4]
         chunk_size = struct.unpack('<I', wav_data[pos+4:pos+8])[0]
 
         if chunk_id == b'fmt ':
+            if chunk_size < 8 or pos + 16 > len(wav_data):
+                raise ValueError("Invalid or truncated WAV fmt chunk")
             sample_rate = struct.unpack('<I', wav_data[pos+12:pos+16])[0]
         elif chunk_id == b'data':
             return wav_data[pos+8:pos+8+chunk_size], sample_rate
 
-        pos += 8 + chunk_size
+        pos += 8 + chunk_size + (chunk_size & 1)
 
     raise ValueError("No data chunk found in WAV")
 
