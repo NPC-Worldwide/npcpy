@@ -14,14 +14,14 @@ def test_simple_agent_passing():
     coordinator = NPC(
         name="coordinator",
         primary_directive="You coordinate tasks between team members",
-        model="llama3.2",
+        model="muse-glimmer",
         provider="ollama"
     )
     
     writer = NPC(
         name="writer", 
         primary_directive="You write content and documentation",
-        model="llama3.2",
+        model="muse-glimmer",
         provider="ollama"
     )
     

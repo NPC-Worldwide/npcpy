@@ -46,8 +46,8 @@ def main():
             "create and deploy production web apps, check deploy status, "
             "and read logs when something fails."
         ),
-        model="gpt-4o-mini",
-        provider="openai",
+        model="muse-glimmer",
+        provider="ollama",
         mcp_servers=[FLOO_MCP_SERVER],
     )
 

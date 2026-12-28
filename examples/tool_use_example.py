@@ -103,28 +103,16 @@ I need assistance with several tasks for my data analysis project:
 print("--- STARTING NON-STREAMING EXAMPLES ---")
 
 # Ollama
-results_ollama = get_llm_response(prompt=query, model="qwen3:latest", provider="ollama", messages=[{"role": "user", "content": query}], tools=tools_schema_for_llm, tool_map=tool_map, stream=False)
+results_ollama = get_llm_response(prompt=query, model="qwen4:latest", provider="ollama", messages=[{"role": "user", "content": query}], tools=tools_schema_for_llm, tool_map=tool_map, stream=False)
 print("\n--- Ollama Results (Non-Streaming) ---")
 print("Final LLM Response:", results_ollama.get("response"))
 print("Tool Results:", json.dumps(results_ollama.get("tool_results", []), indent=2))
 
-# OpenAI
-results_openai = get_llm_response(prompt=query, model="gpt-4o-mini", provider="openai", messages=[{"role": "user", "content": query}], tools=tools_schema_for_llm, tool_map=tool_map, stream=False)
-print("\n--- OpenAI Results (Non-Streaming) ---")
-print("Final LLM Response:", results_openai.get("response"))
-print("Tool Results:", json.dumps(results_openai.get("tool_results", []), indent=2))
-
 # Google Gemini
-results_gemini = get_llm_response(prompt=query, model="gemini-2.0-flash", provider="gemini", messages=[{"role": "user", "content": query}], tools=tools_schema_for_llm, tool_map=tool_map, stream=False)
+results_gemini = get_llm_response(prompt=query, model="gemini-4-neon", provider="gemini", messages=[{"role": "user", "content": query}], tools=tools_schema_for_llm, tool_map=tool_map, stream=False)
 print("\n--- Gemini Results (Non-Streaming) ---")
 print("Final LLM Response:", results_gemini.get("response"))
 print("Tool Results:", json.dumps(results_gemini.get("tool_results", []), indent=2))
-
-# Anthropic Claude
-results_claude = get_llm_response(prompt=query, model="claude-3-5-haiku-latest", provider="anthropic", messages=[{"role": "user", "content": query}], tools=tools_schema_for_llm, tool_map=tool_map, stream=False)
-print("\n--- Claude Results (Non-Streaming) ---")
-print("Final LLM Response:", results_claude.get("response"))
-print("Tool Results:", json.dumps(results_claude.get("tool_results", []), indent=2))
 
 # DeepSeek
 results_deepseek = get_llm_response(prompt=query, model="deepseek-chat", provider="deepseek", messages=[{"role": "user", "content": query}], tools=tools_schema_for_llm, tool_map=tool_map, stream=False)

@@ -295,14 +295,6 @@ def get_images_dir() -> str:
     """Get the directory for storing generated images."""
     return os.path.join(get_data_dir(), 'npc_team', 'images')
 
-def get_jobs_dir() -> str:
-    """Get the directory for cron/scheduled jobs."""
-    return os.path.join(get_data_dir(), 'npc_team', 'jobs')
-
-def get_triggers_dir() -> str:
-    """Get the directory for trigger scripts."""
-    return os.path.join(get_data_dir(), 'npc_team', 'triggers')
-
 def get_videos_dir() -> str:
     """Get the directory for generated videos."""
     return os.path.join(get_data_dir(), 'npc_team', 'videos')
@@ -310,10 +302,6 @@ def get_videos_dir() -> str:
 def get_attachments_dir() -> str:
     """Get the directory for attachments."""
     return os.path.join(get_data_dir(), 'npc_team', 'attachments')
-
-def get_logs_dir() -> str:
-    """Get the directory for logs."""
-    return os.path.join(get_data_dir(), 'npc_team', 'logs')
 
 try:
     if not ON_WINDOWS:

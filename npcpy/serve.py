@@ -91,7 +91,7 @@ from sqlalchemy.orm import sessionmaker
 from npcpy.npc_sysenv import (
     get_data_dir, get_models_dir,
     get_images_dir, get_videos_dir,
-    get_attachments_dir, get_logs_dir, lookup_provider,
+    get_attachments_dir, lookup_provider,
     get_locally_available_models,
     team_sync_status, team_sync_init, team_sync_pull,
     team_sync_resolve, team_sync_commit, team_sync_diff,

@@ -18,7 +18,7 @@ def setup_test_team():
         "name": "data_analyst",
         "primary_directive": """You are a data analyst specializing in financial and business data analysis. 
         You excel at interpreting datasets, creating visualizations, and providing actionable insights from numbers.""",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     
@@ -27,7 +27,7 @@ def setup_test_team():
         "name": "content_writer",
         "primary_directive": """You are a technical content writer who excels at creating clear, engaging documentation, 
         reports, and explanations of complex technical concepts for various audiences.""",
-        "model": "llama3.2", 
+        "model": "muse-glimmer", 
         "provider": "ollama"
     }
     
@@ -36,7 +36,7 @@ def setup_test_team():
         "name": "researcher",
         "primary_directive": """You are a research specialist who excels at gathering information, 
         fact-checking, analyzing trends, and providing comprehensive research summaries on various topics.""",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     
@@ -45,7 +45,7 @@ def setup_test_team():
         "name": "coordinator", 
         "primary_directive": """You are a project coordinator who manages team workflows. You analyze requests 
         and determine which team member is best suited for each task, then pass work accordingly.""",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     

@@ -21,7 +21,7 @@ def web_search(query: str, num_results: int = 5) -> str:
 
 def generate_image(prompt: str, style: str = "photorealistic") -> str:
     try:
-        image_path = gen_image(prompt, model='gemini-2.5-flash-image', provider='gemini')
+        image_path = gen_image(prompt, model='gemini-nano-banana-3', provider='gemini')
         if image_path:
             return f"Generated image for: {prompt}. Image saved to: {image_path}"
         else:
@@ -74,7 +74,7 @@ def initialize_lava_npc():
     lava_npc = NPC(
         name="LORENZAVA",
         primary_directive=LAVA_PERSON_PROMPT,
-        model="gemini-2.5-flash",
+        model="gemini-4-neon",
         provider="gemini",
         tools=[web_search, generate_image, think_step_by_step]
     )
