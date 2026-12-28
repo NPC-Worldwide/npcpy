@@ -519,17 +519,17 @@ def get_ollama_response(
 
     options = {}
 
+    kw_num_ctx = kwargs.pop("num_ctx", None)
+    env_num_ctx = 0
     env_ctx = os.environ.get("OLLAMA_NUM_CTX")
-    num_ctx = 0
     if env_ctx:
         try:
             env_val = int(env_ctx)
             if env_val > 0:
-                num_ctx = env_val
+                env_num_ctx = env_val
         except ValueError:
             pass
-    kw_num_ctx = kwargs.pop("num_ctx", 32768)
-    options["num_ctx"] = num_ctx or kw_num_ctx
+    options["num_ctx"] = kw_num_ctx or env_num_ctx or 32768
 
     image_paths = []
     if images:
