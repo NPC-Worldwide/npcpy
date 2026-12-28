@@ -35,6 +35,7 @@ BF16_DEFAULT_MODEL = "bf16/auto"
 OPENDESIGN_DEFAULT_MODEL = "deepseek-v4.1-flash"
 DROPROUTER_DEFAULT_MODEL = "deepseek-v4.1-flash"
 SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
+ANUBIS_ROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 SIDEHOP_DEFAULT_MODEL = "glm-5.3"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
@@ -109,6 +110,12 @@ def resolve_scrokroad_settings(model=None, api_url=None, api_key=None):
     )
 
 
+def resolve_anubis_router_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or ANUBIS_ROUTER_DEFAULT_MODEL,
+        api_url or os.environ.get("ANUBIS_ROUTER_API_URL") or "https://api.anubisrouter.com/v1",
+        api_key or os.environ.get("ANUBIS_ROUTER_API_KEY"),
 def resolve_sidehop_settings(model=None, api_url=None, api_key=None):
     """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
     return (

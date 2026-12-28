@@ -7,6 +7,7 @@ from npcpy.npc_sysenv import (
     HARYAI_DEFAULT_MODEL,
     resolve_kunavo_settings, resolve_bf16_settings,
     resolve_opendesign_settings, resolve_scrokroad_settings,
+    resolve_anubis_router_settings,
     resolve_droprouter_settings,
     resolve_sidehop_settings,
 )
@@ -2687,6 +2688,10 @@ def get_litellm_response(
         if not api_key or not api_key.strip():
             raise ValueError("Scrokroad requires SCROKROAD_API_KEY or an explicit api_key.")
         provider = "openai"
+    if provider == "anubisrouter":
+        model, api_url, api_key = resolve_anubis_router_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Anubis Router requires ANUBIS_ROUTER_API_KEY or an explicit api_key.")
     if provider == "sidehop":
         model, api_url, api_key = resolve_sidehop_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():

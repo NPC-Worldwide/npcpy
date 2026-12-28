@@ -197,6 +197,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `airllm` | `Qwen/Qwen2.5-7B-Instruct` | Layer-by-layer local inference |
 | `airub` | `claude-sonnet-5-5` | [airub](https://airub.ru) OpenAI-compatible API gateway for GPT, Claude, Gemini, Grok and other models under plain IDs (`GET https://api.airub.ru/v1/models` with your key); requires `AIRUB_API_KEY`, optional `AIRUB_API_URL` override |
 | `anthropic` | `claude-sonnet-4` | Requires `ANTHROPIC_API_KEY` |
+| `anubisrouter` | `deepseek/deepseek-v4.1-flash` | [Anubis Router](https://anubisrouter.com/docs) OpenAI-compatible gateway for Claude, GPT, Gemini, Grok, DeepSeek and other models under `vendor/model` IDs, including uncensored open-weight variants (`GET https://api.anubisrouter.com/v1/models` lists them, with your key); requires `ANUBIS_ROUTER_API_KEY`, optional `ANUBIS_ROUTER_API_URL` override |
 | `api-route` (alias `api_route`) | `gpt-6.1-sol` | [API Route](https://api-route.com) OpenAI-compatible gateway; requires `API_ROUTE_API_KEY`, optional `API_ROUTE_API_URL` override |
 | `atlara` | `DeepSeek-V4.1-Flash` | [Atlara](https://atlara.ai) local-first, OpenAI-compatible API for open and proprietary models (`GET https://api.atlara.ai/v1/models` lists them, with your key); requires `ATLARA_API_KEY`, optional `ATLARA_API_URL` override |
 | `atlascloud` | `deepseek-ai/deepseek-v4-flash` | [Atlas Cloud](https://www.atlascloud.ai) OpenAI-compatible gateway; requires `ATLASCLOUD_API_KEY` |

@@ -1161,6 +1161,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Anubis Router</summary>
+
+Set `ANUBIS_ROUTER_API_KEY` and select `provider="anubisrouter"` for chat completions via [Anubis Router](https://anubisrouter.com), an OpenAI-compatible gateway for Claude, GPT, Gemini, Grok, DeepSeek and other models, including uncensored open-weight variants. The default model is `deepseek/deepseek-v4.1-flash`; other IDs from the model list (`GET https://api.anubisrouter.com/v1/models` with your key) include `anthropic/claude-sonnet-5.5`, `openai/gpt-6.2-sol` and `qwen/qwen4-35b-abliterated`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="anubisrouter", model="deepseek/deepseek-v4.1-flash")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.anubisrouter.com/v1`; set `ANUBIS_ROUTER_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. See the [docs](https://anubisrouter.com/docs) and [models page](https://anubisrouter.com/models).
+
+</details>
 <details><summary>API Route</summary>
 
 Set `API_ROUTE_API_KEY` and use `provider="api-route"` with an exact model ID from your account's authenticated `GET /v1/models` response, for example `gpt-6.1-sol`. [API Route](https://api-route.com) uses the OpenAI-compatible Base URL `https://global.api-route.com/v1`; set `API_ROUTE_API_URL` to override it. The alias `api_route` is also accepted. Explicit `api_url` and `api_key` arguments take precedence.
