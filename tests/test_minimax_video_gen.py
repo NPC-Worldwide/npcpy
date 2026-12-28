@@ -47,4 +47,5 @@ def test_minimax_video_generation_and_polling(monkeypatch, tmp_path):
     assert output.read_bytes() == b"mp4"
     assert calls[0][2]["model"] == "MiniMax-H3"
     assert calls[0][2]["content"] == [{"type": "text", "text": "A cat runs"}]
+    assert calls[0][2]["ratio"] == "16:9"  # MiniMax does not take "adaptive" for text-to-video
     assert any("/v2/query/video_generation/task-1" in call[1] for call in calls if call[0] == "get")

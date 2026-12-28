@@ -20,7 +20,7 @@ def generate_video_minimax(
     base_url: str = "https://api.minimax.io",
     resolution: str = "2K",
     duration: int = 6,
-    ratio: str = "adaptive",
+    ratio: str = "16:9",
     poll_interval: float = 5.0,
     timeout: float = 900.0,
 ):
