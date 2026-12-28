@@ -106,6 +106,31 @@ def test_run_transcription():
         print(f"Transcription test failed (expected without whisper setup): {e}")
 
 
+def test_run_transcription_sends_the_recording_to_whisper(monkeypatch):
+    import sys
+    import types
+    import wave
+
+    import numpy as np
+
+    seen = {}
+
+    class WhisperModel:
+        def __init__(self, size, **kwargs):
+            seen["size"] = size
+
+        def transcribe(self, path, **kwargs):
+            with wave.open(path) as wf:
+                seen["wav"] = (wf.getnchannels(), wf.getframerate(), wf.getnframes())
+            segment = types.SimpleNamespace(start=0, end=1, text=" hello ")
+            return [segment], types.SimpleNamespace(language="en", language_probability=1.0)
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=WhisperModel))
+
+    assert run_transcription(np.zeros(16000, dtype=np.float32)) == "hello"
+    assert seen == {"size": "large-v3", "wav": (1, 16000, 16000)}
+
+
 def test_transcribe_recording():
     """Test recording transcription"""
     try:
