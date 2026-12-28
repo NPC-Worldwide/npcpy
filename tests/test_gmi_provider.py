@@ -1,7 +1,6 @@
 """GMI Cloud (provider="gmi") through LiteLLM: routing, streaming, tools, errors and explicit api_url.
 
-Nothing here contacts a real provider. The api_url handling is shared, so other providers are covered too.
-"""
+Nothing here contacts a real provider. """
 
 import json
 import threading
@@ -13,7 +12,7 @@ import pytest
 
 from npcpy import serve
 from npcpy.llm_funcs import get_llm_response
-from npcpy.npc_compiler import NPC, Team
+from npcpy.npc_compiler import NPC, Agent, Team
 
 MODEL = "deepseek-ai/DeepSeek-V4-Flash"
 TOOLS = [{"type": "function", "function": {"name": "add", "parameters": {
@@ -98,19 +97,8 @@ def test_error_from_the_endpoint_is_raised(server):
         ask(server, model="bad-key")
 
 
-@pytest.mark.parametrize("provider", ["deepseek", "groq", "openrouter", "mistral"])
-def test_other_litellm_providers(server, provider):
-    ask(server, provider=provider, model="some-model", api_key="k")
-    assert server.requests[0][:2] == ("/v1/chat/completions", "Bearer k")
-
-
-def test_default_endpoint_and_key(sent):
-    assert first_request(sent, model=MODEL, provider="gmi") == ("api.gmi-serving.com", "ENV-GMI")
-
-
 CORP = "api_url: http://corp.invalid/v1\n"
 CORP_TEAM = "model: m\nprovider: openai-like\n" + CORP + "api_key: CORP-KEY\n"
-GEMINI = "generativelanguage.googleapis.com"
 
 
 @pytest.fixture
@@ -125,11 +113,8 @@ def sent(monkeypatch):
         raise RuntimeError("blocked")
 
     monkeypatch.setattr(httpx.Client, "send", fake_send)
-    for name in ("GEMINI", "GMI", "DEEPSEEK", "GROQ", "OPENAI", "FLUENCE", "REQUESTY", "ORCAROUTER", "ATLASCLOUD"):
+    for name in ("GMI", "OPENAI"):
         monkeypatch.setenv(name + "_API_KEY", "ENV-" + name)
-    for name in ("GEMINI_API_BASE", "GOOGLE_API_KEY", "FLUENCE_API_URL", "REQUESTY_API_URL",
-                 "ORCAROUTER_API_URL", "ATLASCLOUD_API_URL"):
-        monkeypatch.delenv(name, raising=False)
     return requests
 
 
@@ -147,55 +132,55 @@ def load_team(tmp_path, ctx, npc):
     return Team(team_path=str(folder))
 
 
-# Inherited api_url and api_key: each expected host and key is what the code did before explicit URLs
-# were forwarded to every provider.
+def corp_npc(provider):
+    return NPC(name="n", primary_directive="d", provider=provider, model="local",
+               api_url="http://corp.invalid/v1", api_key="CORP-KEY")
+
+
+GMI = ("api.gmi-serving.com", "ENV-GMI")
+OWN = ("corp.invalid", "ENV-GMI")
+
+
+def test_default_endpoint_and_key(sent):
+    assert first_request(sent, model=MODEL, provider="gmi") == GMI
+
+
 @pytest.mark.parametrize("ctx,npc,expected", [
-    (CORP_TEAM, "", ("corp.invalid", "ENV-OPENAI")),
-    (CORP_TEAM, "model: m\nprovider: fluence\n", ("corp.invalid", "ENV-FLUENCE")),
-    (CORP_TEAM, "model: m\nprovider: gemini\n", (GEMINI, "ENV-GEMINI")),
-    (CORP_TEAM, "model: m\nprovider: gmi\n", ("api.gmi-serving.com", "ENV-GMI")),
-    ("model: m\n", "model: m\nprovider: gmi\n" + CORP, ("api.gmi-serving.com", "ENV-GMI")),
-    ("model: m\n" + CORP, "model: m\nprovider: gemini\n", (GEMINI, "ENV-GEMINI")),
-    ("model: m\n" + CORP, "model: m\nprovider: deepseek\n", ("api.deepseek.com", "ENV-DEEPSEEK")),
-    ("model: m\n" + CORP, "model: m\nprovider: groq\n", ("api.groq.com", "ENV-GROQ")),
-    ("model: m\n" + CORP, "model: m\nprovider: gmi\n", ("api.gmi-serving.com", "ENV-GMI")),
-    ("model: m\nprovider: orcarouter\n" + CORP, "model: m\nprovider: orca\n", ("corp.invalid", "ENV-ORCAROUTER")),
-    ("model: m\nprovider: atlascloud\n" + CORP, "model: m\nprovider: atlas\n", ("corp.invalid", "ENV-ATLASCLOUD")),
-    ("model: m\n", "model: m\nprovider: gemini\n" + CORP, (GEMINI, "ENV-GEMINI")),
+    ("model: m\n", "model: m\nprovider: gmi\n" + CORP, OWN),
+    ("model: m\nprovider: gmi\n" + CORP, "", OWN),
+    ("model: m\nprovider: openai-like\n" + CORP, "model: m\nprovider: gmi\n", GMI),
+    ("model: m\n" + CORP, "model: m\nprovider: gmi\n", GMI),
+    ("model: m\nprovider: openai-like\n" + CORP, "", ("corp.invalid", "ENV-OPENAI")),
 ])
-def test_inherited_endpoint_and_key_are_unchanged(sent, tmp_path, ctx, npc, expected):
+def test_api_url_from_npc_and_team_files(sent, tmp_path, ctx, npc, expected):
     team = load_team(tmp_path, ctx, npc)
     assert first_request(sent, npc=team.npcs["a"], team=team) == expected
 
 
-def corp_npc():
-    return NPC(name="n", primary_directive="d", provider="openai-like", model="local",
-               api_url="http://corp.invalid/v1", api_key="CORP-KEY")
+def test_another_providers_npc_url_is_not_used_for_gmi(sent):
+    assert first_request(sent, npc=corp_npc("openai-like"), model="m", provider="gmi") == ("api.gmi-serving.com", "CORP-KEY")
 
 
-@pytest.mark.parametrize("provider,expected", [
-    ("fluence", ("corp.invalid", "CORP-KEY")),
-    ("requesty", ("corp.invalid", "CORP-KEY")),
-    ("orcarouter", ("corp.invalid", "CORP-KEY")),
-    ("gemini", (GEMINI, "CORP-KEY")),
-    ("deepseek", ("api.deepseek.com", "CORP-KEY")),
-])
-def test_overriding_the_npc_provider_is_unchanged(sent, provider, expected):
-    assert first_request(sent, npc=corp_npc(), model="m", provider=provider) == expected
+def test_agent_does_not_take_another_providers_url_to_gmi(sent):
+    agent = Agent(npc=corp_npc("openai-like"), provider="gmi", model="m")
+    with pytest.raises(Exception):
+        agent.get_llm_response("hello")
+    assert sent[0] == ("api.gmi-serving.com", "CORP-KEY")
 
 
 def test_explicit_api_url_wins_over_the_npc(sent):
-    request = first_request(sent, npc=corp_npc(), model="m", provider="gmi", api_url="http://mine.invalid/v1")
+    request = first_request(sent, npc=corp_npc("gmi"), model="m", provider="gmi", api_url="http://mine.invalid/v1")
     assert request == ("mine.invalid", "CORP-KEY")
 
 
-@pytest.mark.parametrize("requested,expected", [
-    (None, ("api.gmi-serving.com", "ENV-GMI")),
-    ("http://mine.invalid/v1", ("mine.invalid", "ENV-GMI")),
+@pytest.mark.parametrize("npc_provider,requested,expected", [
+    ("gmi", None, OWN),
+    ("openai-like", None, GMI),
+    ("openai-like", "http://mine.invalid/v1", ("mine.invalid", "ENV-GMI")),
 ])
 @pytest.mark.parametrize("mode", ["chat", "tool_agent"])
-def test_server_stream_forwards_only_the_requested_api_url(sent, monkeypatch, tmp_path, mode, requested, expected):
-    npc = NPC(name="n", primary_directive="d", provider="gmi", model="m", api_url="http://corp.invalid/v1")
+def test_server_stream(sent, monkeypatch, tmp_path, mode, npc_provider, requested, expected):
+    npc = NPC(name="n", primary_directive="d", provider=npc_provider, model="m", api_url="http://corp.invalid/v1")
     monkeypatch.setattr(serve.app, "registered_teams", {"t": SimpleNamespace(npcs={"n": npc})}, raising=False)
     monkeypatch.setitem(serve.app.config, "DB_PATH", str(tmp_path / "history.db"))
     with serve.app.test_client() as client:

@@ -264,9 +264,11 @@ def resolve_model_provider(
     if getattr(team, "provider", None) == "scrokroad":
         team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
-        a_url = npc.api_url
+        if p != "gmi" or getattr(npc, 'provider', None) == "gmi":
+            a_url = npc.api_url
     if a_url is None and team is not None and getattr(team, 'api_url', None) is not None:
-        a_url = team.api_url
+        if p != "gmi" or getattr(team, 'provider', None) == "gmi":
+            a_url = team.api_url
     if a_key is None and npc is not None and getattr(npc, 'api_key', None) is not None:
         a_key = npc.api_key
     if a_key is None and team is not None and getattr(team, 'api_key', None) is not None:
@@ -402,7 +404,6 @@ def get_llm_response(
     **kwargs,
 ):
     """Generate a response using the specified provider and model."""
-    explicit_api_url = kwargs.pop("explicit_api_url", api_url is not None)
     logger.debug(
         f"[get_llm_response] {len(messages) if messages else 0} messages, "
         f"prompt_len={len(prompt) if prompt else 0}, "
@@ -450,7 +451,6 @@ def get_llm_response(
             model=run_model,
             provider=run_provider,
             api_url=run_api_url,
-            explicit_api_url=explicit_api_url,
             api_key=run_api_key,
             images=images,
             attachments=attachments,
@@ -519,7 +519,6 @@ def get_llm_response(
                 model=run_model,
                 provider=run_provider,
                 api_url=run_api_url,
-                explicit_api_url=explicit_api_url,
                 api_key=run_api_key,
                 images=images,
                 attachments=attachments,

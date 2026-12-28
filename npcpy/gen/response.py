@@ -2634,7 +2634,6 @@ def get_litellm_response(
     attachments: List[str] = None,
     auto_process_tool_calls: bool = False, 
     include_usage: bool = False,
-    explicit_api_url: bool = True,
     **kwargs,
 ) -> Dict[str, Any]:
     if model is None and provider == "minimax":
@@ -3088,15 +3087,13 @@ def get_litellm_response(
       litellm.include_cost_in_streaming_usage = True
       api_params['stream_options'] = {"include_usage": True}
 
-    # An api_url inherited from an NPC or team only applies to OpenAI and Anthropic routes.
     if api_url is not None and (
-        explicit_api_url
-        or provider in ("openai", "openai-like")
+        provider in ("openai", "openai-like")
         or 'openai-like' in provider
-        or provider == "anthropic"
+        or provider in ("anthropic", "gmi")
     ):
         api_params["api_base"] = api_url
-        if provider == "openai" or "openai-like" in (provider or ""):
+        if provider not in ("anthropic", "gmi"):
             provider = "openai"
 
     if isinstance(format, type) and issubclass(format, BaseModel):

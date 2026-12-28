@@ -1479,7 +1479,7 @@ response = get_llm_response("Say hello in one short sentence.", model="deepseek-
 print(response["response"])
 ```
 
-To send requests somewhere else, such as a proxy, pass `api_url=` to the call. An `api_url` set in an `.npc` or team file is not applied to `provider="gmi"`.
+To send requests somewhere else, such as a proxy, pass `api_url=` to the call, or set `api_url` in an `.npc` or team file. An `api_url` from a file is used for `gmi` only when that NPC or team's provider is `gmi`.
 
 </details>
 

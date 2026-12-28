@@ -4907,7 +4907,7 @@ def stream():
             tool_args['tool_choice'] = {"type": "auto"}
     api_url = data.get('api_url') or None
     api_key = data.get('api_key') or None
-    if npc_object is not None:
+    if npc_object is not None and (provider != "gmi" or getattr(npc_object, 'provider', None) == "gmi"):
         try:
             api_url = api_url or (npc_object.api_url if npc_object.api_url else None)
         except AttributeError:
@@ -4932,7 +4932,6 @@ def stream():
             provider=provider,
             npc=npc_object,
             api_url=api_url,
-            explicit_api_url=bool(data.get('api_url')),
             api_key=api_key,
             team=team_object,
             stream=True,
@@ -5136,7 +5135,6 @@ def stream():
                         include_usage=True,
                         team=team_object,
                         api_url=api_url,
-                        explicit_api_url=bool(data.get('api_url')),
                         api_key=api_key,
                         context=agent_context if iteration == 1 else None,
                         **(params or {}),
