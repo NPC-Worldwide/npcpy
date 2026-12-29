@@ -206,6 +206,9 @@ class MCPClientNPC:
             cprint(f"[MCP Client] {message}", color, file=sys.stderr)
     def _get_loop(self):
         """Get or create a usable event loop for the current thread."""
+        session_loop = getattr(self, "_session_loop", None)
+        if session_loop is not None and not session_loop.is_closed() and not session_loop.is_running():
+            return session_loop
         try:
             loop = asyncio.get_event_loop()
             if not loop.is_closed():
@@ -385,6 +388,7 @@ class MCPClientNPC:
         loop = self._get_loop()
         try:
             loop.run_until_complete(self._connect_async(server_spec))
+            self._session_loop = loop
             return True
         except Exception as e:
             cprint(f"MCP connection failed: {e}", "red", file=sys.stderr)
