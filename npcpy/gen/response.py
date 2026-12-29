@@ -2793,7 +2793,7 @@ def get_litellm_response(
             **kwargs
         )
     elif provider in ('llamacpp-server', 'llama-cpp-server', 'llamacpp_server'):
-        api_url = api_url or "http://127.0.0.1:8080/v1"
+        api_url = api_url or "http://127.0.0.1:9931/v1"
         provider = "openai"
         api_key = api_key or "llamacpp"
         if 'timeout' not in kwargs:
@@ -2825,7 +2825,7 @@ def get_litellm_response(
                 **kwargs
             )
         else:
-            api_url = api_url or "http://127.0.0.1:8080/v1"
+            api_url = api_url or "http://127.0.0.1:9931/v1"
             provider = "openai"
             api_key = api_key or "llamacpp"
             if 'timeout' not in kwargs:
