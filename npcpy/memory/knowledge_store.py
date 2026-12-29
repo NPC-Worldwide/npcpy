@@ -515,10 +515,9 @@ class KnowledgeStore:
         }
 
     def get_links_for_memory(self, mem_id: str) -> Dict[str, List[Dict[str, Any]]]:
-        data = self.load()
         out = []
         inn = []
-        for link in data.get("knowledge", []):
+        for link in self.get_all_links():
             if link.get("from") == mem_id:
                 out.append(link)
             if link.get("to") == mem_id:
