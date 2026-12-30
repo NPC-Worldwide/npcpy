@@ -358,6 +358,7 @@ def resolve_model_provider(
     if getattr(npc, "provider", None) == "xindu":
         npc = None
     if getattr(team, "provider", None) == "xindu":
+        team =None
     if provider == "voight" or (provider is None and p == "voight"):
         # An explicit provider can differ from the NPC or team's usual provider.
         for source in (npc, team):
