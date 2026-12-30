@@ -227,6 +227,47 @@ class TestMCPClientNPC:
         finally:
             client.disconnect_sync()
 
+    def test_tool_called_from_another_thread_runs_on_the_session_loop(
+        self, remote_mcp_fakes, monkeypatch
+    ):
+        """/api/stream runs each tool in a worker thread. The MCP session's
+        streams belong to the loop it connected on, so the call must run there."""
+        import asyncio
+        import threading
+
+        from npcpy import serve
+
+        loops = {}
+
+        async def initialize(session):
+            loops["connect"] = asyncio.get_running_loop()
+
+        async def list_tools(session, params=None):
+            tool = types.SimpleNamespace(name="echo", description="echo", inputSchema=None)
+            return types.SimpleNamespace(tools=[tool], nextCursor=None)
+
+        async def call_tool(session, name, arguments):
+            if asyncio.get_running_loop() is not loops["connect"]:
+                raise RuntimeError("MCP session used from a loop it was not opened on")
+            return types.SimpleNamespace(content=[types.SimpleNamespace(type="text", text="ok")])
+
+        monkeypatch.setattr(serve.ClientSession, "initialize", initialize)
+        monkeypatch.setattr(serve.ClientSession, "list_tools", list_tools)
+        monkeypatch.setattr(serve.ClientSession, "call_tool", call_tool, raising=False)
+        client = serve.MCPClientNPC(debug=False)
+        results = []
+
+        try:
+            assert client.connect_sync({"url": "https://example.test/mcp"})
+            worker = threading.Thread(target=lambda: results.append(client.tool_map["echo"]()))
+            worker.start()
+            worker.join(timeout=10)
+            assert not worker.is_alive()
+            assert not isinstance(results[0], dict), results[0]
+            assert results[0].content[0].text == "ok"
+        finally:
+            client.disconnect_sync()
+
     @staticmethod
     async def _connect_and_close(client, server_spec):
         try:
