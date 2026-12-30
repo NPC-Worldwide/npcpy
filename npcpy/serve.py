@@ -4792,7 +4792,7 @@ def text_predict():
                 if isinstance(response_chunk, dict) and response_chunk.get("type") == "usage":
                     continue
                 chunk_content = ""
-                if "hf.co" in model or provider == 'ollama':
+                if (model and "hf.co" in model) or provider == 'ollama':
                     msg = response_chunk["message"] if "message" in response_chunk else None
                     if msg:
                         chunk_content = msg.get("content", "") or msg.get("thinking", "")
@@ -5038,6 +5038,27 @@ def stream():
             tool_args['tool_choice'] = {"type": "auto"}
     api_url = data.get('api_url') or None
     api_key = data.get('api_key') or None
+    # Resolve model/provider/api_url from team/npc defaults if not provided in request
+    if not model or not provider:
+        try:
+            from npcpy.llm_funcs import resolve_model_provider
+            resolved_model, resolved_provider, resolved_api_url, resolved_api_key = resolve_model_provider(
+                npc=npc_object, team=team_object,
+                model=model, provider=provider,
+                api_url=api_url, api_key=api_key,
+            )
+            if not model and resolved_model:
+                model = resolved_model
+                print(f"[STREAM] Resolved model from team/npc defaults: {model}")
+            if not provider and resolved_provider:
+                provider = resolved_provider
+                print(f"[STREAM] Resolved provider from team/npc defaults: {provider}")
+            if not api_url and resolved_api_url:
+                api_url = resolved_api_url
+                print(f"[STREAM] Resolved api_url from team/npc defaults: {api_url}")
+        except Exception as e:
+            print(f"[STREAM] Could not resolve model/provider from defaults: {e}")
+
     if npc_object is not None:
         try:
             api_url = api_url or (npc_object.api_url if npc_object.api_url else None)
@@ -5312,7 +5333,7 @@ def stream():
                         continue
                     response_chunk = item["chunk"]
                     last_response_chunk = response_chunk
-                    if "hf.co" in model or provider == 'ollama':
+                    if (model and "hf.co" in model) or provider == 'ollama':
                         msg = getattr(response_chunk, "message", None) or (response_chunk.get("message", {}) if hasattr(response_chunk, "get") else {})
                         chunk_content = getattr(msg, "content", None) or (msg.get("content") if hasattr(msg, "get") else "") or ""
                         reasoning_content = getattr(msg, "thinking", None) or (msg.get("thinking") if hasattr(msg, "get") else None)
@@ -5687,6 +5708,46 @@ def stream():
               txt = cont.get('text')
               if txt is not None:
                   user_message_filled += txt
+    def _iter_with_progress(source_gen, current_stream_id, heartbeat_interval=5.0):
+        """Yield from source_gen, emitting SSE progress heartbeats during long waits."""
+        q = queue.Queue(maxsize=128)
+        done = threading.Event()
+        error = [None]
+        first_seen = threading.Event()
+        def feeder():
+            try:
+                for chunk in source_gen:
+                    q.put(chunk)
+                    first_seen.set()
+            except Exception as e:
+                error[0] = e
+            finally:
+                done.set()
+        t = threading.Thread(target=feeder, daemon=True)
+        t.start()
+        start = time.time()
+        last_chunk_time = time.time()
+        while not (done.is_set() and q.empty()):
+            try:
+                chunk = q.get(timeout=heartbeat_interval)
+                last_chunk_time = time.time()
+                yield chunk
+                continue
+            except queue.Empty:
+                with cancellation_lock:
+                    if cancellation_flags.get(current_stream_id, False):
+                        break
+                elapsed = int(time.time() - start)
+                wait = int(time.time() - last_chunk_time)
+                if not first_seen.is_set():
+                    msg = f"Local model is loading/processing prompt... ({elapsed}s)"
+                else:
+                    msg = f"Local model is generating... ({wait}s since last token)"
+                print(f"[SSE PROGRESS] {msg}", flush=True)
+                yield {"type": "progress", "message": msg, "elapsed_seconds": elapsed}
+        if error[0]:
+            raise error[0]
+
     def event_stream(current_stream_id):
         complete_response = []
         complete_reasoning = []
@@ -5728,7 +5789,7 @@ def stream():
 
         try:
             if hasattr(stream_response, "__iter__") and not isinstance(stream_response, (dict, str)):
-                for chunk in stream_response:
+                for chunk in _iter_with_progress(stream_response, current_stream_id):
                     with cancellation_lock:
                         if cancellation_flags.get(current_stream_id, False):
                             interrupted = True
@@ -5886,7 +5947,7 @@ def stream():
                                 "choices": [{"index": 0, "delta": {"content": chunk_content, "role": "assistant", "reasoning_content": reasoning_content}, "finish_reason": finish_reason}]
                             }
                             yield f"data: {json.dumps(chunk_data)}\n\n"
-                    elif "hf.co" in model or provider == 'ollama':
+                    elif (model and "hf.co" in model) or provider == 'ollama':
                         msg = getattr(response_chunk, "message", None) or response_chunk.get("message", {}) if hasattr(response_chunk, "get") else {}
                         chunk_content = getattr(msg, "content", None) or (msg.get("content") if hasattr(msg, "get") else "") or ""
                         reasoning_content = getattr(msg, "thinking", None) or (msg.get("thinking") if hasattr(msg, "get") else None)
@@ -5998,7 +6059,7 @@ def stream():
             print(f"\nAn exception occurred during streaming for {current_stream_id}: {e}")
             traceback.print_exc()
             interrupted = True
-            yield f"data: {json.dumps({'type': 'tool_error', 'error': f'LLM call failed: {e}'})}\n\n"
+            yield f"data: {json.dumps({'type': 'tool_error', 'name': 'LLM Provider', 'id': current_stream_id, 'error': f'LLM call failed: {e}'})}\n\n"
         finally:
             print(f"\nStream {current_stream_id} finished. Interrupted: {interrupted}")
             print('\r' + ' ' * dot_count*2 + '\r', end="", flush=True)
