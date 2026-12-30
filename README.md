@@ -1267,7 +1267,7 @@ The default OpenAI-compatible base URL is `https://droprouter.com/v1`; set `DROP
 </details>
 <details><summary>Flatkey</summary>
 
-Set `FLATKEY_API_KEY` and select `provider="flatkey"` for chat completions via [Flatkey](https://flatkey.ai/?utm_source=github&utm_medium=link&utm_campaign=own_npcpy), an OpenAI-compatible API with one key for DeepSeek, GLM, Qwen, Kimi, Gemini and other models. The default model is `deepseek-v4-1-flash-1214`; other plain IDs from the [models page](https://flatkey.ai/models) include `glm-5.4`, `qwen4-max` and `gemini-3.8-flash`.
+Set `FLATKEY_API_KEY` and select `provider="flatkey"` for chat completions via [Flatkey](https://flatkey.ai/?utm_source=github&utm_medium=link&utm_campaign=own_npcpy), an AI infrastructure platform with one API key for image (Nano Banana 3, GPT Image), video (Seedance, Kling) and text models. With this provider, npcpy uses the text models. The default model is `deepseek-v4-1-flash-1214`; other plain IDs from the [models page](https://flatkey.ai/models) include `glm-5.4`, `qwen4-max` and `gemini-3.8-flash`.
 
 ```python
 from npcpy.llm_funcs import get_llm_response
