@@ -38,6 +38,7 @@ from npcpy.npc_sysenv import (
     resolve_anubis_router_settings,
     resolve_sidehop_settings,
     resolve_xindu_settings,
+    resolve_voight_settings,
 )
 
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
@@ -357,6 +358,21 @@ def resolve_model_provider(
     if getattr(npc, "provider", None) == "xindu":
         npc = None
     if getattr(team, "provider", None) == "xindu":
+    if provider == "voight" or (provider is None and p == "voight"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "voight":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_voight_settings(model, api_url, api_key)
+        return m, "voight", a_url, a_key
+    # Switching away from Voight must not carry its key or URL into a different run.
+    if p == "voight":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "voight":
+        npc = None
+    if getattr(team, "provider", None) == "voight":
         team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
         a_url = npc.api_url

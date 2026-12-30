@@ -114,6 +114,8 @@ def clean_messages_for_llm(messages: List[dict]) -> List[dict]:
                     # reject an assistant message without content.
                     if not clean_msg.get('content'):
                         continue
+            elif not clean_msg.get('content'):
+                continue
             cleaned.append(clean_msg)
             continue
         cleaned.append(msg)
@@ -187,12 +189,11 @@ def parse_stream_chunk(response_chunk, model: str = "", provider: str = "") -> T
                         })
         return content, reasoning, tool_call_deltas
 
-    if provider == 'llamacpp':
-        if isinstance(response_chunk, dict) and response_chunk.get('choices'):
-            delta = response_chunk['choices'][0].get('delta', {})
-            content = delta.get('content', '') or ''
-            reasoning = delta.get('reasoning_content', '') or ''
-            tool_call_deltas = delta.get('tool_calls') or []
+    if provider == 'llamacpp' and isinstance(response_chunk, dict) and response_chunk.get('choices'):
+        delta = response_chunk['choices'][0].get('delta', {})
+        content = delta.get('content', '') or ''
+        reasoning = delta.get('reasoning_content', '') or ''
+        tool_call_deltas = delta.get('tool_calls') or []
         return content, reasoning, tool_call_deltas
 
     if hasattr(response_chunk, 'choices') and response_chunk.choices:

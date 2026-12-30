@@ -40,6 +40,7 @@ SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
 ANUBIS_ROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 SIDEHOP_DEFAULT_MODEL = "glm-5.3"
 XINDU_DEFAULT_MODEL = "gpt-6.3-astra"
+VOIGHT_DEFAULT_MODEL = "qwen/qwen3.8-27b"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -147,6 +148,12 @@ def resolve_xindu_settings(model=None, api_url=None, api_key=None):
         model or XINDU_DEFAULT_MODEL,
         api_url or os.environ.get("XINDU_API_URL") or "https://xindu.xyz/v1",
         (key or "").strip(),
+def resolve_voight_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or VOIGHT_DEFAULT_MODEL,
+        api_url or os.environ.get("VOIGHT_API_URL") or "https://gateway.voight.xyz/v1",
+        api_key or os.environ.get("VOIGHT_API_KEY"),
     )
 
 
@@ -299,6 +306,18 @@ def get_config_dir() -> str:
     else:
         xdg_config = os.environ.get('XDG_CONFIG_HOME', os.path.expanduser('~/.config'))
         return os.path.join(xdg_config, 'npcsh')
+
+def is_gguf_model_file(filename: str, extensions=('.gguf', '.ggml')) -> bool:
+    """Return True if filename looks like a runnable GGUF/GGML model (not an mmproj vision projector)."""
+    if not filename or filename.startswith('.'):
+        return False
+    lower = os.path.basename(filename).lower()
+    if not lower.endswith(extensions):
+        return False
+    if lower.startswith('mmproj') or '-mmproj' in lower or '_mmproj' in lower:
+        return False
+    return True
+
 
 def get_models_dir() -> str:
     """Get the directory for storing models."""
@@ -586,7 +605,7 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
         try:
             for root, dirs, files in os.walk(scan_dir):
                 for f in files:
-                    if f.endswith(('.gguf', '.ggml')) and not f.startswith('.'):
+                    if is_gguf_model_file(f):
                         full_path = os.path.join(root, f)
                         if full_path not in seen_paths:
                             seen_paths.add(full_path)
@@ -1190,7 +1209,7 @@ def print_and_process_stream(response, model, provider):
         str_output += "\n\n[⚠️ Response interrupted by user]"
 
     return thinking_str+str_output   
-def get_system_message(npc, team=None, tool_capable=False) -> str:
+def get_system_message(npc, team=None, tool_capable=False, include_tools=True) -> str:
 
     if npc is None:
         return "You are a helpful assistant"
@@ -1254,7 +1273,7 @@ The current date and time are : {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
             if members:
                 system_message += "\nTeam members available for delegation:\n" + "\n".join(members) + "\n"
 
-    if hasattr(npc, 'jinxes_dict') and npc.jinxes_dict:
+    if include_tools and hasattr(npc, 'jinxes_dict') and npc.jinxes_dict:
         tool_lines = []
         for jname, jinx in npc.jinxes_dict.items():
             desc = getattr(jinx, 'description', '') or ''
