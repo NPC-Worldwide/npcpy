@@ -147,7 +147,7 @@ def resolve_xindu_settings(model=None, api_url=None, api_key=None):
     return (
         model or XINDU_DEFAULT_MODEL,
         api_url or os.environ.get("XINDU_API_URL") or "https://xindu.xyz/v1",
-        (key or "").strip(),
+        (key or "").strip())
 def resolve_voight_settings(model=None, api_url=None, api_key=None):
     """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
     return (
