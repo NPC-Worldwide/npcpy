@@ -44,7 +44,13 @@ from npcpy.npc_sysenv import (
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
 from npcpy.gen.decision import decision_request
 from npcpy.gen.image_gen import generate_image
-from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax, generate_video_loopling
+from npcpy.gen.video_gen import (
+    generate_video_diffusers,
+    generate_video_omni,
+    generate_video_veo3,
+    generate_video_minimax,
+    generate_video_loopling,
+)
 
 from datetime import datetime 
 
@@ -154,13 +160,22 @@ def gen_video(
         return {"output": f"Video generated at {output_path}", "messages": messages}
 
     if provider == "gemini":
-        output_path = generate_video_veo3(
-            prompt=prompt,
-            model=model,
-            negative_prompt=negative_prompt,
-            output_path=output_path,
-            api_key=api_key,
-        )
+        model = model or "gemini-omni-1.2-flash"
+        if "veo" in model.lower():
+            output_path = generate_video_veo3(
+                prompt=prompt,
+                model=model,
+                negative_prompt=negative_prompt,
+                output_path=output_path,
+                api_key=api_key,
+            )
+        else:
+            output_path = generate_video_omni(
+                prompt=prompt,
+                model=model,
+                output_path=output_path,
+                api_key=api_key,
+            )
         return {
             "output": f"High-fidelity video with synchronized audio generated at {output_path}",
             "messages": messages

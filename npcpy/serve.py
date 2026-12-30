@@ -4674,11 +4674,10 @@ def generate_video_api():
     try:
         data = request.get_json()
         prompt = data.get("prompt", "")
-        model = data.get("model", "veo-3.1-generate-preview")
-        provider = data.get("provider", "gemini")
+        provider = data.get("provider") or "gemini"
+        model = data.get("model") or ("gemini-omni-1.2-flash" if provider == "gemini" else None)
         duration = data.get("duration", 5)
         output_dir = data.get("output_dir")
-        negative_prompt = data.get("negative_prompt", "")
         reference_image = data.get("reference_image")
         if not prompt:
             return jsonify({"error": "Prompt is required"}), 400
@@ -4698,7 +4697,6 @@ def generate_video_api():
             provider=provider,
             output_path=output_path,
             num_frames=num_frames,
-            negative_prompt=negative_prompt,
         )
         if result and "output" in result:
             video_path = output_path
@@ -4726,9 +4724,7 @@ def get_video_models_api():
     API endpoint to retrieve available video generation models.
     """
     video_models = [
-        {"value": "veo-3.1-generate-preview", "display_name": "Veo 3.1 | gemini", "provider": "gemini", "max_duration": 8},
-        {"value": "veo-3.1-fast-generate-preview", "display_name": "Veo 3.1 Fast | gemini", "provider": "gemini", "max_duration": 8},
-        {"value": "veo-2.0-generate-001", "display_name": "Veo 2 | gemini", "provider": "gemini", "max_duration": 8},
+        {"value": "gemini-omni-1.2-flash", "display_name": "Gemini Omni 1.2 Flash | gemini", "provider": "gemini", "max_duration": 8},
         {"value": "damo-vilab/text-to-video-ms-1.7b", "display_name": "ModelScope 1.7B (Local) | diffusers", "provider": "diffusers", "max_duration": 4},
     ]
     return jsonify({"models": video_models, "error": None})

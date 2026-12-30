@@ -201,6 +201,50 @@ def generate_video_veo3(
     return output_path
 
 
+def generate_video_omni(
+    prompt: str,
+    model: str = "gemini-omni-1.2-flash",
+    output_path: str = "",
+    api_key: str = None,
+):
+    """
+    Generate video using Google's Gemini Omni Interactions API.
+    """
+    import base64
+    import os
+    from google import genai
+
+    if api_key is None:
+        api_key = os.environ.get("GEMINI_API_KEY")
+
+    client = genai.Client(api_key=api_key)
+    interaction = client.interactions.create(
+        model=model,
+        input=prompt,
+    )
+
+    output_video = getattr(interaction, "output_video", None)
+    video_data = getattr(output_video, "data", None)
+    if not video_data:
+        raise RuntimeError("Gemini Omni returned no video data")
+
+    if isinstance(video_data, bytes):
+        video_bytes = video_data
+    else:
+        video_bytes = base64.b64decode(video_data)
+
+    from npcpy.npc_sysenv import get_videos_dir
+    videos_dir = get_videos_dir()
+    os.makedirs(videos_dir, exist_ok=True)
+    if output_path == "":
+        output_path = _default_video_path(prompt, "omni")
+
+    with open(output_path, "wb") as f:
+        f.write(video_bytes)
+
+    return output_path
+
+
 def generate_video_loopling(
     prompt: str,
     model: str = "seedance-2.6-flash",
