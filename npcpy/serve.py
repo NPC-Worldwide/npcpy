@@ -89,7 +89,7 @@ from npcpy.llm_funcs import gen_image, gen_video, breathe
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from npcpy.npc_sysenv import (
-    get_data_dir, get_models_dir,
+    get_data_dir, get_models_dir, is_gguf_model_file,
     get_images_dir, get_videos_dir,
     get_attachments_dir, lookup_provider,
     get_locally_available_models,
@@ -201,35 +201,91 @@ class MCPClientNPC:
         self.tool_map: Dict[str, Callable] = {}
         self.server_script_path: Optional[str] = None
         self.server_spec = None
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._loop_thread: Optional[threading.Thread] = None
+        self._owner_future = None
+        self._close_event: Optional[asyncio.Event] = None
+        self._op_lock = threading.RLock()
     def _log(self, message: str, color: str = "cyan") -> None:
         if self.debug:
             cprint(f"[MCP Client] {message}", color, file=sys.stderr)
-    def _get_loop(self):
-        """Get or create a usable event loop for the current thread."""
-        session_loop = getattr(self, "_session_loop", None)
-        if session_loop is not None and not session_loop.is_closed() and not session_loop.is_running():
-            return session_loop
-        try:
-            loop = asyncio.get_event_loop()
-            if not loop.is_closed():
-                return loop
-        except RuntimeError:
-            pass
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        return loop
-    def _cleanup_sync(self):
-        """Clean up any existing session and exit stack synchronously."""
-        if self._exit_stack is not None:
+    def _ensure_loop(self) -> asyncio.AbstractEventLoop:
+        """Ensure a dedicated background event-loop thread exists for this client."""
+        if self._loop is not None and not self._loop.is_closed() and self._loop_thread is not None and self._loop_thread.is_alive():
+            return self._loop
+        ready = threading.Event()
+        loop_holder: List[asyncio.AbstractEventLoop] = []
+        def _runner():
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            loop_holder.append(loop)
+            ready.set()
             try:
-                loop = self._get_loop()
-                loop.run_until_complete(self._exit_stack.aclose())
-            except Exception as e:
-                self._log(f"Cleanup warning: {e}", "yellow")
+                loop.run_forever()
+            finally:
+                try:
+                    pending = asyncio.all_tasks(loop)
+                    for task in pending:
+                        task.cancel()
+                    if pending:
+                        loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                except Exception:
+                    pass
+                loop.close()
+        t = threading.Thread(target=_runner, name="mcp-client-loop", daemon=True)
+        t.start()
+        ready.wait(timeout=5.0)
+        self._loop = loop_holder[0]
+        self._loop_thread = t
+        return self._loop
+    def _run_coro(self, coro, timeout: Optional[float] = None):
+        """Execute a coroutine on this client's dedicated event-loop thread."""
+        loop = self._ensure_loop()
+        future = asyncio.run_coroutine_threadsafe(coro, loop)
+        try:
+            return future.result(timeout=timeout)
+        except Exception:
+            if not future.done():
+                future.cancel()
+            raise
+    def _stop_loop(self):
+        loop = self._loop
+        t = self._loop_thread
+        self._loop = None
+        self._loop_thread = None
+        self._owner_future = None
+        self._close_event = None
+        if loop is not None and not loop.is_closed():
+            try:
+                loop.call_soon_threadsafe(loop.stop)
+            except Exception:
+                pass
+        if t is not None and t.is_alive() and t is not threading.current_thread():
+            t.join(timeout=2.0)
+    def _cleanup_sync(self, timeout: float = 5.0):
+        """Clean up the session in the exact task & thread that opened it, with a bounded timeout."""
+        with self._op_lock:
+            owner_future = self._owner_future
+            close_event = self._close_event
+            loop = self._loop
+            if owner_future is not None and close_event is not None and loop is not None and not loop.is_closed():
+                try:
+                    loop.call_soon_threadsafe(close_event.set)
+                    owner_future.result(timeout=timeout)
+                except Exception as e:
+                    self._log(f"Cleanup warning: {e}", "yellow")
+                    if not owner_future.done():
+                        owner_future.cancel()
+            elif self._exit_stack is not None and loop is not None and not loop.is_closed():
+                try:
+                    self._run_coro(asyncio.wait_for(self._exit_stack.aclose(), timeout=timeout), timeout=timeout + 2.0)
+                except Exception as e:
+                    self._log(f"Cleanup warning: {e}", "yellow")
+            self._stop_loop()
             self._exit_stack = None
-        self.session = None
-        self.available_tools_llm = []
-        self.tool_map = {}
+            self.session = None
+            self.available_tools_llm = []
+            self.tool_map = {}
     async def _connect_async(self, server_spec) -> None:
         """Connect to an MCP server.
         server_spec can be:
@@ -376,37 +432,71 @@ class MCPClientNPC:
                             return {"error": str(e)}
                     def sync_wrapper(**kwargs):
                         self._log(f"Sync wrapper called for {tool_name_closure}")
-                        loop = self._get_loop()
-                        return loop.run_until_complete(tool_func(**kwargs))
+                        with self._op_lock:
+                            if not self.session or self._loop is None or self._loop.is_closed():
+                                return {"error": "No MCP session"}
+                            return self._run_coro(tool_func(**kwargs), timeout=35.0)
                     return sync_wrapper
                 self.tool_map[mcp_tool.name] = make_tool_func(mcp_tool.name)
         tool_names = list(self.tool_map.keys())
         self._log(f"Connection successful. Tools: {', '.join(tool_names) if tool_names else 'None'}")
     def connect_sync(self, server_spec) -> bool:
         """Connect synchronously using a path, command, SSE URL, or Streamable HTTP URL."""
-        self._cleanup_sync()
-        loop = self._get_loop()
-        try:
-            loop.run_until_complete(self._connect_async(server_spec))
-            self._session_loop = loop
-            return True
-        except Exception as e:
-            cprint(f"MCP connection failed: {e}", "red", file=sys.stderr)
+        with self._op_lock:
             self._cleanup_sync()
-            return False
+            loop = self._ensure_loop()
+            ready_event = threading.Event()
+            error_holder: List[BaseException] = []
+            async def _owner():
+                close_ev = asyncio.Event()
+                self._close_event = close_ev
+                try:
+                    await self._connect_async(server_spec)
+                except BaseException as exc:
+                    error_holder.append(exc)
+                    ready_event.set()
+                    if self._exit_stack is not None:
+                        try:
+                            await asyncio.wait_for(self._exit_stack.aclose(), timeout=5.0)
+                        except Exception:
+                            pass
+                        self._exit_stack = None
+                    self.session = None
+                    return
+                ready_event.set()
+                try:
+                    await close_ev.wait()
+                finally:
+                    if self._exit_stack is not None:
+                        try:
+                            await asyncio.wait_for(self._exit_stack.aclose(), timeout=5.0)
+                        except Exception as e:
+                            self._log(f"Cleanup warning: {e}", "yellow")
+                        self._exit_stack = None
+                    self.session = None
+            self._owner_future = asyncio.run_coroutine_threadsafe(_owner(), loop)
+            if not ready_event.wait(timeout=30.0):
+                self._log("MCP connection timed out after 30 seconds", "red")
+                self._cleanup_sync()
+                return False
+            if error_holder:
+                cprint(f"MCP connection failed: {error_holder[0]}", "red", file=sys.stderr)
+                self._cleanup_sync()
+                return False
+            return True
     def disconnect_sync(self):
         self._cleanup_sync()
     def is_connected(self) -> bool:
         """Check if the session is still alive."""
-        if self.session is None or self._exit_stack is None:
-            return False
-        loop = self._get_loop()
-        try:
-            loop.run_until_complete(asyncio.wait_for(self.session.list_tools(), timeout=5.0))
-            return True
-        except Exception as e:
-            self._log(f"Health check failed: {e}", "yellow")
-            return False
+        with self._op_lock:
+            if self.session is None or self._exit_stack is None or self._loop is None or self._loop.is_closed():
+                return False
+            try:
+                self._run_coro(asyncio.wait_for(self.session.list_tools(), timeout=5.0), timeout=7.0)
+                return True
+            except Exception as e:
+                self._log(f"Health check failed: {e}", "yellow")
+                return False
 def get_llm_response_with_handling(prompt, npc,model, provider, messages, tools, stream, team, context=None, **kwargs):
     """Unified LLM response with basic exception handling (inlined from corca to avoid that dependency)."""
     try:
@@ -674,6 +764,7 @@ def resolve_mcp_server_path(current_path=None, explicit_path=None, force_global=
         abs_path = os.path.abspath(os.path.expanduser(explicit_path))
         if os.path.exists(abs_path):
             return abs_path
+        return None
     team_path = None
     if current_path:
         candidate = os.path.join(current_path, "npc_team")
@@ -4359,6 +4450,8 @@ def get_mcp_tools():
         explicit_path=raw_server_path,
         force_global=False
     )
+    if not resolved_path:
+        return jsonify({"tools": [], "error": f"MCP server not found: {raw_server_path}"}), 404
     if _is_command_string(resolved_path):
         server_path = resolved_path.strip()
     else:
@@ -4733,6 +4826,12 @@ def stream():
         return jsonify({"error": "conversationId is required"}), 400
     model = data.get("model", None)
     provider = data.get("provider", None)
+    if isinstance(model, str) and " | " in model:
+        model_part, _, prov_part = model.rpartition(" | ")
+        if model_part.strip() and (not provider or prov_part.strip().lower() == str(provider).strip().lower()):
+            model = model_part.strip()
+            if not provider and prov_part.strip():
+                provider = prov_part.strip()
     print(f"🔍 Stream request - model: {model}, provider from request: {provider}")
     if provider is None and model:
         resolved_provider = available_models.get(model) or lookup_provider(model)
@@ -4974,20 +5073,22 @@ def stream():
         )
         messages = stream_response.get('messages', messages)
     elif exe_mode == 'tool_agent':
-        selected_mcp_tools_from_request = data.get("selectedMcpTools", [])
+        selected_mcp_tools_from_request = data.get("selectedMcpTools")
+        no_tools_selected = isinstance(selected_mcp_tools_from_request, list) and len(selected_mcp_tools_from_request) == 0
         if not hasattr(app, 'mcp_clients_cache'):
             app.mcp_clients_cache = {}
         tools_for_llm = []
         tool_executors = {}
-        if npc_object and hasattr(npc_object, 'resolve_tools'):
+        if not no_tools_selected and npc_object and hasattr(npc_object, 'resolve_tools'):
             tools_for_llm, tool_executors = npc_object.resolve_tools(
                 mcp_clients_cache=app.mcp_clients_cache
             )
         extra_paths = []
-        if "mcpServerPaths" in data and isinstance(data["mcpServerPaths"], list):
-            extra_paths = [p for p in data["mcpServerPaths"] if p]
-        elif data.get("mcpServerPath"):
-            extra_paths = [data.get("mcpServerPath")]
+        if not no_tools_selected:
+            if "mcpServerPaths" in data and isinstance(data["mcpServerPaths"], list):
+                extra_paths = [p for p in data["mcpServerPaths"] if p and p != "__npc__"]
+            elif data.get("mcpServerPath") and data.get("mcpServerPath") != "__npc__":
+                extra_paths = [data.get("mcpServerPath")]
         for extra_mcp_path in extra_paths:
             resolved_path = resolve_mcp_server_path(current_path, extra_mcp_path, False)
             if not resolved_path:
@@ -5027,16 +5128,17 @@ def stream():
                         "jinx": npc_object.jinxes_dict.get(name),
                     }
                     existing_names.add(name)
-        if selected_mcp_tools_from_request:
-            tools_for_llm = [t for t in tools_for_llm if t["function"]["name"] in selected_mcp_tools_from_request]
+        if isinstance(selected_mcp_tools_from_request, list):
             allowed = set(selected_mcp_tools_from_request)
+            tools_for_llm = [t for t in tools_for_llm if t["function"]["name"] in allowed]
             tool_executors = {k: v for k, v in tool_executors.items() if k in allowed}
         print(f"[MCP] resolved {len(tools_for_llm)} tools: {[t['function']['name'] for t in tools_for_llm]}")
         request_messages = clean_messages_for_llm(messages)
         if not request_messages:
             request_messages = []
         if not any(m.get('role') == 'system' for m in request_messages):
-            system_prompt = npc_object.get_system_prompt(tool_capable=True) if npc_object else "You are a helpful assistant with access to tools."
+            has_tools = bool(tools_for_llm)
+            system_prompt = npc_object.get_system_prompt(tool_capable=has_tools, include_tools=has_tools) if npc_object else ("You are a helpful assistant with access to tools." if has_tools else "You are a helpful assistant.")
             request_messages.insert(0, {'role': 'system', 'content': system_prompt})
         messages = request_messages
         def _run_with_cancellation(callable, stream_id, timeout=None):
@@ -5141,6 +5243,8 @@ def stream():
                         return
                 print(f"[MCP] iteration {iteration}/{max_agent_iterations} prompt len={len(prompt)}")
                 print(f"[MCP] tools_for_llm: {[t['function']['name'] for t in tools_for_llm]}")
+                request_window_id = data.get("windowId") or data.get("window_id")
+                request_pane_snapshot = data.get("paneSnapshot")
                 agent_context = f'''The user's working directory is {current_path}
                     IMPORTANT AGENT BEHAVIOR:
                     - If a tool call fails or returns an error, DO NOT give up. Try alternative approaches.
@@ -5148,6 +5252,21 @@ def stream():
                     - If one method doesn't work, try another method to accomplish the task.
                     - Keep working on the task until it is complete or you have exhausted all reasonable options.
                     - When you encounter errors, explain what went wrong and what you're trying next.'''
+                runtime_ctx_parts = []
+                if request_window_id:
+                    runtime_ctx_parts.append(f"Current Incognide window_id: {request_window_id}")
+                if isinstance(request_pane_snapshot, list) and request_pane_snapshot:
+                    pane_lines = []
+                    for pane in request_pane_snapshot:
+                        if isinstance(pane, dict):
+                            active_mark = " (active)" if pane.get("isActive") else ""
+                            pane_lines.append(
+                                f"  - id={pane.get('id')} type={pane.get('type')} title={pane.get('title')!r} path={pane.get('path')!r}{active_mark}"
+                            )
+                    if pane_lines:
+                        runtime_ctx_parts.append("Open panes:\n" + "\n".join(pane_lines))
+                if runtime_ctx_parts:
+                    agent_context += "\n\n" + "\n".join(runtime_ctx_parts)
                 print(f"[MCP DEBUG] Messages for LLM (iteration {iteration}): {json.dumps(messages, indent=2, default=str)[:3000]}")
                 call_prompt = prompt if iteration == 1 else ""
                 with cancellation_lock:
@@ -5307,7 +5426,7 @@ def stream():
                     yield {"type": "usage", "input_tokens": total_input_tokens, "output_tokens": total_output_tokens, "cost": total_cost}
 
                 if not collected_tool_calls:
-                    if tools_executed and iteration < 10:
+                    if tools_executed and iteration < 10 and "stop" in tool_executors:
                         print("[MCP] no tool calls after prior tools; re-prompting to continue")
                         messages.append({"role": "assistant", "content": collected_content})
                         messages.append({
@@ -5384,6 +5503,18 @@ def stream():
                             yield {"type": "tool_error", "name": tool_name, "id": tool_id, "error": tool_content}
                             continue
                     executor = tool_executors.get(tool_name)
+                    if request_window_id and isinstance(tool_args, dict) and executor and executor.get("type") == "jinx":
+                        jinx_obj = executor.get("jinx")
+                        jinx_inputs = getattr(jinx_obj, "inputs", None) or []
+                        has_window_id_input = any(
+                            (inp == "window_id") or (isinstance(inp, dict) and "window_id" in inp)
+                            for inp in jinx_inputs
+                        )
+                        if has_window_id_input and (
+                            not tool_args.get("window_id")
+                            or str(tool_args.get("window_id")).strip().lower() in ("default", "none", "null")
+                        ):
+                            tool_args["window_id"] = request_window_id
                     cmd_key = _build_command_key(tool_name, tool_args)
                     perm = _check_tool_permission(tool_name, tool_args, executor, session_grants, team_object)
                     if perm == "deny":
@@ -5732,25 +5863,29 @@ def stream():
                         if usage_cost is not None:
                             total_cost = usage_cost
                         continue
-                    if provider == 'llamacpp':
+                    if provider == 'llamacpp' and isinstance(response_chunk, dict):
                         chunk_content = ""
                         reasoning_content = None
-                        if isinstance(response_chunk, dict) and response_chunk.get("choices"):
-                            delta = response_chunk["choices"][0].get("delta", {})
+                        choices = response_chunk.get("choices") or []
+                        finish_reason = None
+                        if choices:
+                            delta = choices[0].get("delta") or {}
                             chunk_content = delta.get("content", "") or ""
                             reasoning_content = delta.get("reasoning_content")
+                            finish_reason = choices[0].get("finish_reason")
                         if chunk_content:
                             complete_response.append(chunk_content)
                         if reasoning_content:
                             complete_reasoning.append(reasoning_content)
-                        chunk_data = {
-                            "id": response_chunk.get("id"),
-                            "object": response_chunk.get("object"),
-                            "created": response_chunk.get("created"),
-                            "model": response_chunk.get("model", model),
-                            "choices": [{"index": 0, "delta": {"content": chunk_content, "role": "assistant", "reasoning_content": reasoning_content}, "finish_reason": response_chunk.get("choices", [{}])[0].get("finish_reason")}]
-                        }
-                        yield f"data: {json.dumps(chunk_data)}\n\n"
+                        if choices:
+                            chunk_data = {
+                                "id": response_chunk.get("id"),
+                                "object": response_chunk.get("object"),
+                                "created": response_chunk.get("created"),
+                                "model": response_chunk.get("model", model),
+                                "choices": [{"index": 0, "delta": {"content": chunk_content, "role": "assistant", "reasoning_content": reasoning_content}, "finish_reason": finish_reason}]
+                            }
+                            yield f"data: {json.dumps(chunk_data)}\n\n"
                     elif "hf.co" in model or provider == 'ollama':
                         msg = getattr(response_chunk, "message", None) or response_chunk.get("message", {}) if hasattr(response_chunk, "get") else {}
                         chunk_content = getattr(msg, "content", None) or (msg.get("content") if hasattr(msg, "get") else "") or ""
@@ -6577,7 +6712,7 @@ def scan_gguf_models():
             continue
         for root, dirs, files in os.walk(scan_dir):
             for f in files:
-                if f.endswith(('.gguf', '.ggml', '.bin')) and not f.startswith('.'):
+                if is_gguf_model_file(f, extensions=('.gguf', '.ggml', '.bin')):
                     full_path = os.path.join(root, f)
                     if full_path not in seen_paths:
                         seen_paths.add(full_path)
@@ -6617,7 +6752,7 @@ def download_hf_model():
             try:
                 from huggingface_hub import hf_hub_download, list_repo_files
                 files = list_repo_files(url)
-                gguf_files = [f for f in files if f.endswith('.gguf')]
+                gguf_files = [f for f in files if is_gguf_model_file(f, extensions=('.gguf',))]
                 if not gguf_files:
                     return jsonify({'error': 'No GGUF files found in repository'}), 400
                 q4_files = [f for f in gguf_files if 'Q4' in f or 'q4' in f]

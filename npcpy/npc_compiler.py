@@ -1922,12 +1922,12 @@ class NPC:
 
         return tools_for_llm, tool_executors
 
-    def get_system_prompt(self, simple=False, tool_capable=False):
+    def get_system_prompt(self, simple=False, tool_capable=False, include_tools=True):
         """Get system prompt for the NPC"""
         if simple or self.plain_system_message:
             return self.primary_directive
         else:
-            return get_system_message(self, team=self.team, tool_capable=tool_capable)
+            return get_system_message(self, team=self.team, tool_capable=tool_capable, include_tools=include_tools)
 
     def initialize_db(self, db_conn):
         """Explicitly attach a database connection for DB-dependent features."""
@@ -2722,6 +2722,29 @@ class Team:
             else:
                 logger.warning("[TEAM] SKILLS_DIRECTORY not found: %s", skills_path)
 
+        if getattr(self, 'use_global_jinxes', False):
+            existing_names = {j.jinx_name for j in self._raw_jinxes_list}
+            global_candidates = []
+            try:
+                from npcpy.npc_sysenv import get_data_dir
+                global_candidates.append(os.path.join(get_data_dir(), 'npc_team', 'jinxes'))
+            except Exception:
+                pass
+            global_candidates.append(os.path.expanduser('~/.npcsh/npc_team/jinxes'))
+            seen_global_dirs = set()
+            for gdir in global_candidates:
+                real_gdir = os.path.realpath(gdir)
+                if real_gdir in seen_global_dirs or not os.path.isdir(gdir):
+                    continue
+                seen_global_dirs.add(real_gdir)
+                if os.path.realpath(jinxes_dir) == real_gdir:
+                    continue
+                for jinx_obj in load_jinxes_from_directory(gdir):
+                    if jinx_obj.jinx_name not in existing_names:
+                        self._raw_jinxes_list.append(jinx_obj)
+                        existing_names.add(jinx_obj.jinx_name)
+                logger.debug("[TEAM] Loaded global jinxes from %s", gdir)
+
         self._jinx_path_map = {}
         for jinx_obj in self._raw_jinxes_list:
             if jinx_obj.jinx_name in self._jinx_path_map:
@@ -3019,6 +3042,7 @@ class Team:
                     self.providers = ctx_data.get('providers', [])
                     self.forenpc_name = ctx_data.get('forenpc', self.forenpc_name)
                     self.skills_directory = ctx_data.get('SKILLS_DIRECTORY', None)
+                    self.use_global_jinxes = bool(ctx_data.get('use_global_jinxes', False))
                 return ctx_data
         return {}
 
