@@ -11,6 +11,7 @@ from npcpy.npc_sysenv import (
     resolve_anubis_router_settings,
     resolve_droprouter_settings,
     resolve_sidehop_settings,
+    resolve_xindu_settings,
     resolve_voight_settings,
 )
 import base64
@@ -2717,11 +2718,16 @@ def get_litellm_response(
         model, api_url, api_key = resolve_anubis_router_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("Anubis Router requires ANUBIS_ROUTER_API_KEY or an explicit api_key.")
+        provider = "openai"
     if provider == "sidehop":
         model, api_url, api_key = resolve_sidehop_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("Sidehop requires SIDEHOP_API_KEY or an explicit api_key.")
         provider = "openai"
+    if provider == "xindu":
+        model, api_url, api_key = resolve_xindu_settings(model, api_url, api_key)
+        if not api_key:
+            raise ValueError("Xindu requires XINDU_API_KEY or an explicit api_key.")
     if provider == "voight":
         model, api_url, api_key = resolve_voight_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():

@@ -1536,6 +1536,10 @@ Set `UBERLLM_API_KEY` and use `provider="uberllm"` with a `vendor/model` ID from
 
 ```python
 response = get_llm_response("Say hello in one short sentence.", model="deepseek/deepseek-v4.1-flash", provider="uberllm")
+print(response["response"])
+```
+
+</details>
 <details><summary>Standard Compute</summary>
 
 Set `STANDARDCOMPUTE_API_KEY` and use `provider="standardcompute"`. The model `StandardCompute` is routed: each request goes to the cheapest enabled model that can handle it, with automatic fallback. To pin a model, use any ID from the public model list (`GET https://api.stdcmpt.com/v1/models`), for example `deepseek/deepseek-v4.1-flash` or `z-ai/glm-5.3`. Requests go to the OpenAI-compatible Base URL `https://api.stdcmpt.com/v1`; set `STANDARDCOMPUTE_API_URL` to override it. Keys are created at [standardcompute.com](https://standardcompute.com/?utm_source=npcpy).
@@ -1568,6 +1572,21 @@ Set `WORLDROUTER_API_KEY` and use `provider="worldrouter"` with a model ID from 
 response = get_llm_response("Say hello in one short sentence.", model="claude-opus-5-5:value-lite", provider="worldrouter")
 print(response["response"])
 ```
+
+</details>
+
+<details><summary>Xindu</summary>
+
+[Get API key](https://xindu.xyz) and set `XINDU_API_KEY`. Select `provider="xindu"` for OpenAI-compatible chat completions. The default model is `gpt-6.3-astra`.
+
+```python
+from npcpy import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="xindu")
+print(response["response"])
+```
+
+The default base URL is `https://xindu.xyz/v1`. Set `XINDU_API_URL` to override it. Explicit `api_key` and `api_url` arguments take precedence. With a key configured, `get_locally_available_models` queries `GET /v1/models` unless airplane mode is enabled.
 
 </details>
 

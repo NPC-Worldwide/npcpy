@@ -241,5 +241,6 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 | `uberllm` | `deepseek/deepseek-v4.1-flash` | [MartLLM](https://martllm.com/models) OpenAI-compatible gateway for text models under `vendor/model` IDs; requires `UBERLLM_API_KEY`, optional `UBERLLM_API_URL` override |
 | `voight` | `qwen/qwen3.8-27b` | [Voight](https://docs.voight.xyz/gateway/quickstart) prepaid OpenAI-compatible API for Qwen, GLM, Gemini, gpt-oss and other models under `vendor/model` IDs (`GET https://gateway.voight.xyz/v1/models`); requires `VOIGHT_API_KEY`, optional `VOIGHT_API_URL` override |
 | `worldrouter` | `claude-opus-5-5:value-lite` | [WorldRouter](https://router.worldclaw.ai) prepaid OpenAI-compatible gateway for Claude, GPT, Gemini, DeepSeek, GLM and Kimi, using plain model IDs such as `deepseek-v4-flash`, plus route suffixes such as `claude-opus-5-5:value-lite` or `glm-5.3`; requires `WORLDROUTER_API_KEY`, optional `WORLDROUTER_API_URL` override |
+| `xindu` | `gpt-6.3-astra` | Xindu OpenAI-compatible chat with authenticated `/v1/models` discovery. [Get API key](https://xindu.xyz) and set `XINDU_API_KEY`. Override the base URL with `XINDU_API_URL`. |
 
 If no provider is specified and no NPC is given, npcpy defaults to `ollama` with `llama3.2` (or `llava:7b` if images are present).
