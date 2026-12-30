@@ -38,6 +38,7 @@ DROPROUTER_DEFAULT_MODEL = "deepseek-v4.1-flash"
 SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
 ANUBIS_ROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 SIDEHOP_DEFAULT_MODEL = "glm-5.3"
+VOIGHT_DEFAULT_MODEL = "qwen/qwen3.8-27b"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -135,6 +136,15 @@ def resolve_sidehop_settings(model=None, api_url=None, api_key=None):
         model or SIDEHOP_DEFAULT_MODEL,
         api_url or os.environ.get("SIDEHOP_API_URL") or "https://api.sidehop.com/v1",
         api_key or os.environ.get("SIDEHOP_API_KEY"),
+    )
+
+
+def resolve_voight_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or VOIGHT_DEFAULT_MODEL,
+        api_url or os.environ.get("VOIGHT_API_URL") or "https://gateway.voight.xyz/v1",
+        api_key or os.environ.get("VOIGHT_API_KEY"),
     )
 
 

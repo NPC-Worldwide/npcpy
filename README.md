@@ -1546,6 +1546,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Voight</summary>
+
+Set `VOIGHT_API_KEY` and select `provider="voight"` for chat completions via [Voight](https://voight.xyz), a prepaid OpenAI-compatible API for Qwen, GLM, Gemini, gpt-oss and other models.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="voight", model="qwen/qwen3.8-27b")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://gateway.voight.xyz/v1`; set `VOIGHT_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. See the [docs](https://docs.voight.xyz/gateway/quickstart) and [models page](https://voight.xyz/models).
+
+</details>
 <details><summary>WorldRouter</summary>
 
 Set `WORLDROUTER_API_KEY` and use `provider="worldrouter"` with a model ID from WorldRouter's model list (`GET https://inference-api.worldrouter.ai/v1/models` with your key), for example `claude-opus-5-5:value-lite` (default; the `:value-lite` suffix selects one of WorldRouter's pricing routes for the same model), `deepseek-v4-flash`, `glm-5.3` or `kimi-k3`. Requests go to the OpenAI-compatible Base URL `https://inference-api.worldrouter.ai/v1`; set `WORLDROUTER_API_URL` to override it. Usage is prepaid and billed per token; per-model prices are on the [model list](https://router.worldclaw.ai/models) and keys are created at [router.worldclaw.ai](https://router.worldclaw.ai).
