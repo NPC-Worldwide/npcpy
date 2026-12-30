@@ -491,7 +491,7 @@ def create_chat_stream(config: StreamConfig,
                 **thinking_kwargs,
             )
     except Exception as e:
-        yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
+        yield StreamEvent('tool_error', {'name': 'LLM Provider', 'id': 'chat_stream', 'error': "LLM call failed: {}".format(str(e))})
         return
 
     usage = response.get('usage', {}) if isinstance(response, dict) else {}
@@ -597,7 +597,7 @@ def create_chat_stream(config: StreamConfig,
     except Exception as e:
         print("Error during chat stream: {}".format(e))
         traceback.print_exc()
-        yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
+        yield StreamEvent('tool_error', {'name': 'LLM Provider', 'id': 'chat_stream', 'error': "LLM call failed: {}".format(str(e))})
 
     usage_event = _make_usage_event()
     if usage_event is not None:
@@ -666,7 +666,7 @@ def create_tool_agent_stream(config: StreamConfig,
                 **thinking_kwargs,
             )
         except Exception as e:
-            yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
+            yield StreamEvent('tool_error', {'name': 'LLM Provider', 'id': 'chat_stream', 'error': "LLM call failed: {}".format(str(e))})
             break
 
         stream_iter = llm_response.get('response', llm_response) if isinstance(llm_response, dict) else llm_response
