@@ -102,6 +102,7 @@ from npcpy.llm_funcs import (
 )
 from npcpy.gen.embeddings import get_embeddings
 from npcpy.gen.response import get_model_context_window
+from npcpy.image_providers.discovery import discover_all
 from termcolor import cprint
 from npcpy.tools import auto_tools
 from npcpy.streaming import (
@@ -3955,6 +3956,9 @@ _IMAGE_MODELS_FALLBACK = {
         {"value": "ideogram-v2", "display_name": "Ideogram v2"},
         {"value": "ideogram-v2-turbo", "display_name": "Ideogram v2 Turbo"},
     ],
+    "diffusers": [
+        {"value": "__local_diffusers__", "display_name": "Local HuggingFace diffusers model"},
+    ],
 }
 
 _LITELLM_IMAGE_PROVIDER_ATTRS = {
@@ -3974,6 +3978,7 @@ _LITELLM_IMAGE_PROVIDER_ATTRS = {
     "fireworks": (None, None),
     "deepinfra": (None, None),
     "ollama": (None, None),
+    "diffusers": (None, None),
 }
 
 _LOCAL_DIFFUSERS_CACHE_PATH = Path.home() / ".npcsh" / "image_models_cache.json"
@@ -4042,6 +4047,8 @@ IMAGE_PROVIDER_API_KEYS = {
     "bagel": "BAGEL_API_KEY",
     "leonardo": "LEONARDO_API_KEY",
     "ideogram": "IDEOGRAM_API_KEY",
+    "ollama": None,
+    "diffusers": None,
 }
 def _get_finetuned_models_internal(current_path=None):
     potential_root_paths = [
@@ -4079,63 +4086,31 @@ def _get_finetuned_models_internal(current_path=None):
     return {"models": finetuned_models, "error": None}
 def get_available_image_models(current_path=None):
     """
-    Retrieves available image generation models from litellm, local HF cache,
-    fine-tuned models, and minimal fallbacks.  No hardcoded allowlist.
+    Retrieves available image generation models via the extensible
+    ``npcpy.image_providers`` registry, plus project-specific overrides.
     """
     if current_path:
         load_project_env(current_path)
-    all_image_models = []
+
+    all_image_models = discover_all()
+
+    # Add default configured model if set.
     cfg_image_model = app.config.get('IMAGE_MODEL')
     cfg_image_provider = app.config.get('IMAGE_PROVIDER')
     if cfg_image_model and cfg_image_provider:
-        all_image_models.append({
+        all_image_models.insert(0, {
             "value": cfg_image_model,
             "provider": cfg_image_provider,
             "display_name": f"{cfg_image_model} | {cfg_image_provider} (Configured)",
         })
+
+    # Add locally cached HuggingFace diffusers models and fine-tuned models.
     try:
-        import litellm
-    except Exception:
-        litellm = None
-    for provider_key, api_key_env in IMAGE_PROVIDER_API_KEYS.items():
-        if not os.environ.get(api_key_env):
-            continue
-        attr_name, filter_fn = _LITELLM_IMAGE_PROVIDER_ATTRS.get(provider_key, (None, None))
-        if litellm and attr_name:
-            try:
-                model_set = getattr(litellm, attr_name, None) or set()
-                for model_id in sorted(model_set):
-                    if filter_fn and not filter_fn(model_id):
-                        continue
-                    # Strip a leading litellm provider prefix (e.g. "gemini/")
-                    # but keep nested ids intact for providers like fal.
-                    clean_id = model_id
-                    for prefix in (f"{provider_key}/", "fal_ai/"):
-                        if clean_id.startswith(prefix):
-                            clean_id = clean_id[len(prefix):]
-                    all_image_models.append({
-                        "value": clean_id,
-                        "provider": provider_key,
-                        "display_name": f"{clean_id} | {provider_key}",
-                    })
-            except Exception as e:
-                print(f"Warning: litellm lookup failed for {provider_key}: {e}")
-        fallback = _IMAGE_MODELS_FALLBACK.get(provider_key, [])
-        for model in fallback:
-            all_image_models.append({
-                **model,
-                "provider": provider_key,
-                "display_name": f"{model['display_name']} | {provider_key}",
-            })
-        all_image_models.append({
-            "value": "__custom__",
-            "provider": provider_key,
-            "display_name": f"Custom {provider_key} model",
-        })
-    try:
-        all_image_models.extend(_get_cached_local_diffusers_models())
+        from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
+        all_image_models.extend(_scan_hf_diffusers_cache())
     except Exception as e:
         print(f"Warning: local diffusers cache lookup failed: {e}")
+
     try:
         finetuned_data_result = _get_finetuned_models_internal(current_path)
         if finetuned_data_result and finetuned_data_result.get("models"):
@@ -4144,6 +4119,7 @@ def get_available_image_models(current_path=None):
             print(f"Internal error in _get_finetuned_models_internal: {finetuned_data_result['error']}")
     except Exception as e:
         print(f"Error calling _get_finetuned_models_internal: {e}")
+
     seen_models = set()
     unique_models = []
     for model_entry in all_image_models:
@@ -4152,6 +4128,7 @@ def get_available_image_models(current_path=None):
             seen_models.add(key)
             unique_models.append(model_entry)
     return unique_models
+
 @app.route('/api/generative_fill', methods=['POST'])
 def generative_fill():
     data = request.get_json()
@@ -4666,6 +4643,93 @@ def get_image_models_api():
         print(f"Error getting available image models: {str(e)}")
         traceback.print_exc()
         return jsonify({"models": [], "error": str(e)}), 500
+
+@app.route('/api/diffusers/search', methods=['GET'])
+def diffusers_search_api():
+    query = request.args.get('q', '').strip()
+    if not query:
+        return jsonify({"models": [], "error": "q required"}), 400
+    try:
+        from huggingface_hub import HfApi
+        api = HfApi()
+        models = list(api.list_models(search=query, limit=20, sort="downloads", filter="diffusers"))
+        results = []
+        for m in models:
+            tags = set(m.tags or [])
+            if "text-to-image" not in tags and "image-to-image" not in tags:
+                continue
+            results.append({
+                "id": m.modelId,
+                "author": m.author or "",
+                "downloads": getattr(m, "downloads", 0),
+                "tags": list(tags),
+                "likes": getattr(m, "likes", 0),
+            })
+        return jsonify({"models": results, "error": None})
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({"models": [], "error": str(e)}), 500
+
+
+DIFFUSERS_DOWNLOAD_JOBS = {}
+
+
+def _diffusers_download_worker(repo_id: str, job_id: str):
+    """Download a diffusers model into the HF cache without loading it."""
+    try:
+        from huggingface_hub import snapshot_download
+        snapshot_download(repo_id, repo_type="model")
+        DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
+            "status": "completed",
+            "repo_id": repo_id,
+            "message": "Model downloaded and cached.",
+        }
+    except Exception as e:
+        DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
+            "status": "failed",
+            "repo_id": repo_id,
+            "message": str(e),
+        }
+
+
+@app.route('/api/diffusers/download', methods=['POST'])
+def diffusers_download_api():
+    data = request.get_json() or {}
+    repo_id = data.get('repo_id', '').strip()
+    if not repo_id:
+        return jsonify({"error": "repo_id required"}), 400
+
+    job_id = f"diff_dl_{repo_id.replace('/', '_')}_{datetime.datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+
+    from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
+    cached = [m for m in _scan_hf_diffusers_cache() if m["value"] == repo_id]
+    if cached:
+        return jsonify({"job_id": None, "status": "cached", "repo_id": repo_id, "message": "Model already cached."})
+
+    DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
+        "status": "downloading",
+        "repo_id": repo_id,
+        "message": "Download started in background.",
+    }
+    threading.Thread(target=_diffusers_download_worker, args=(repo_id, job_id), daemon=True).start()
+    return jsonify({"job_id": job_id, "status": "downloading", "repo_id": repo_id, "message": "Download started."})
+
+
+@app.route('/api/diffusers/download_status', methods=['GET'])
+def diffusers_download_status_api():
+    job_id = request.args.get('job_id', '').strip()
+    if not job_id:
+        return jsonify({"error": "job_id required"}), 400
+    return jsonify(DIFFUSERS_DOWNLOAD_JOBS.get(job_id, {"status": "unknown", "message": "Job not found."}))
+
+
+@app.route('/api/diffusers/cached', methods=['GET'])
+def diffusers_cached_api():
+    from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
+    return jsonify({"models": _scan_hf_diffusers_cache(), "error": None})
+
+
+
 @app.route("/api/generate_video", methods=["POST"])
 def generate_video_api():
     """
@@ -7454,3 +7518,65 @@ if __name__ == "__main__":
         import traceback
         traceback.print_exc()
         sys.exit(1)
+
+# ---------------------------------------------------------------------------
+# Diffusers model search / download helpers
+# ---------------------------------------------------------------------------
+
+DIFFUSERS_DOWNLOAD_JOBS = {}
+
+
+def _diffusers_search_huggingface(query: str, limit: int = 20):
+    """Search HuggingFace Hub for text-to-image diffusers models."""
+    try:
+        from huggingface_hub import HfApi
+    except ImportError:
+        raise RuntimeError("huggingface_hub not installed. Run: pip install huggingface_hub")
+
+    api = HfApi()
+    models = list(api.list_models(
+        search=query,
+        limit=limit,
+        sort="downloads",
+        direction=-1,
+        filter="diffusers",
+    ))
+
+    results = []
+    for m in models:
+        tags = set(m.tags or [])
+        if "text-to-image" not in tags and "image-to-image" not in tags:
+            continue
+        results.append({
+            "id": m.modelId,
+            "author": m.author or "",
+            "downloads": getattr(m, "downloads", 0),
+            "tags": list(tags),
+            "likes": getattr(m, "likes", 0),
+        })
+    return results
+
+
+def _diffusers_download_worker(repo_id: str, job_id: str, cache_dir: str = None):
+    """Background worker that downloads a diffusers model into the HF cache."""
+    try:
+        from diffusers import DiffusionPipeline
+        kwargs = {"torch_dtype": None}
+        if cache_dir:
+            kwargs["cache_dir"] = cache_dir
+        # Load and immediately discard; from_pretrained downloads to cache.
+        pipe = DiffusionPipeline.from_pretrained(repo_id, **kwargs)
+        DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
+            "status": "completed",
+            "repo_id": repo_id,
+            "message": "Model downloaded and cached.",
+        }
+        del pipe
+    except Exception as e:
+        DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
+            "status": "failed",
+            "repo_id": repo_id,
+            "message": str(e),
+        }
+
+
