@@ -163,10 +163,6 @@ _STATIC_FALLBACKS: Dict[str, List[Dict[str, str]]] = {
         {"value": "black-forest-labs/FLUX-1.1-pro", "display_name": "FLUX 1.1 Pro"},
         {"value": "black-forest-labs/FLUX-1-schnell", "display_name": "FLUX.1 Schnell"},
     ],
-    "ollama": [
-        {"value": "x/z-image-turbo", "display_name": "Z-Image Turbo (6B)"},
-        {"value": "x/flux2-klein", "display_name": "FLUX.2 Klein (4B)"},
-    ],
     "bagel": [
         {"value": "bagel-image-v1", "display_name": "Bagel Image v1"},
     ],
@@ -284,23 +280,11 @@ def discover_provider_with_fallbacks(provider: str) -> List[ImageModel]:
     return models
 
 
-# Known Ollama image generation models as of Jan 2026.
-# https://ollama.com/blog/image-generation
-OLLAMA_IMAGE_MODELS = {
-    "x/z-image-turbo",
-    "x/flux2-klein",
-}
-
-
 def discover_ollama(base_url: str = "http://localhost:11434") -> List[ImageModel]:
-    """Discover image-generation models available in the local Ollama server.
-
-    Ollama's /api/tags endpoint does not advertise model capabilities, so we
-    only surface models that are known to support image generation.  This
-    avoids cluttering the UI with every text/vision model the user has pulled.
-    """
+    """Discover image-capable models from a local Ollama server."""
     try:
         import urllib.request
+        import urllib.error
         req = urllib.request.Request(f"{base_url}/api/tags", method="GET")
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -309,19 +293,13 @@ def discover_ollama(base_url: str = "http://localhost:11434") -> List[ImageModel
         return []
 
     models: List[ImageModel] = []
-    seen = set()
     for m in data.get("models", []):
         name = m.get("name", m.get("model"))
         if not name:
             continue
-        # Some official models ship with tags like "latest".  Keep only the
-        # bare model id when matching against the known image model set.
-        bare_name = name.split(":")[0]
-        if bare_name not in OLLAMA_IMAGE_MODELS:
-            continue
-        if name in seen:
-            continue
-        seen.add(name)
+        # Heuristic: many image models include "vision", "image", "llava",
+        # "bakllava", "moondream", etc. in their name.  We surface them all and
+        # let the UI / generation endpoint decide if they really work.
         models.append({
             "value": name,
             "provider": "ollama",

@@ -456,86 +456,6 @@ def gemini_image_gen(
         else:
             raise ValueError(f"Unsupported Gemini image model or API usage for new generation: '{model}'")
 
-def ollama_image_gen(
-    prompt: str,
-    model: str = "x/z-image-turbo",
-    height: int = 512,
-    width: int = 512,
-    n_images: int = 1,
-    api_url: Optional[str] = None,
-    seed: Optional[int] = None,
-    negative_prompt: Optional[str] = None,
-    num_steps: Optional[int] = None,
-):
-    """Generate images using Ollama's image generation API.
-
-    Works with ollama image gen models like x/z-image-turbo and x/flux2-klein.
-    Uses the /api/generate endpoint with image gen specific options.
-    """
-    import requests
-
-    if not api_url:
-        api_url = (
-            os.environ.get('OLLAMA_API_URL')
-            or os.environ.get('OLLAMA_HOST')
-            or 'http://localhost:11434'
-        )
-
-    api_url = api_url.strip().rstrip('/')
-    if not api_url.startswith(('http://', 'https://')):
-        api_url = f"http://{api_url}"
-
-    endpoint = f"{api_url}/api/generate"
-
-    collected_images = []
-
-    for _ in range(n_images):
-        options = {}
-        if width:
-            options["width"] = width
-        if height:
-            options["height"] = height
-        if seed is not None:
-            options["seed"] = seed
-        if num_steps is not None:
-            options["num_steps"] = num_steps
-
-        payload = {
-            "model": model,
-            "prompt": prompt,
-            "stream": False,
-        }
-        if options:
-            payload["options"] = options
-        if negative_prompt:
-            payload["negative_prompt"] = negative_prompt
-
-        response = requests.post(endpoint, json=payload)
-
-        if not response.ok:
-            try:
-                err = response.json()
-                err_msg = err.get('error', response.text)
-            except Exception:
-                err_msg = response.text
-            raise RuntimeError(f"Ollama image gen failed ({response.status_code}): {err_msg}\nModel: {model} — make sure it's pulled (`ollama pull {model}`)")
-
-        result = response.json()
-
-        if 'image' in result and result['image']:
-            image_bytes = base64.b64decode(result['image'])
-            image = Image.open(io.BytesIO(image_bytes))
-            collected_images.append(image)
-        elif 'images' in result and result['images']:
-            for img_b64 in result['images']:
-                image_bytes = base64.b64decode(img_b64)
-                image = Image.open(io.BytesIO(image_bytes))
-                collected_images.append(image)
-        else:
-            raise ValueError(f"No images returned from Ollama. Response keys: {list(result.keys())}. Make sure '{model}' is an image generation model (e.g. x/z-image-turbo, x/flux2-klein).")
-
-    return collected_images
-
 def generate_image(
     prompt: str,
     model: str ,
@@ -556,7 +476,7 @@ def generate_image(
     Args:
         prompt (str): The prompt for generating/editing the image.
         model (str): The model to use.
-        provider (str): The provider to use ('openai', 'diffusers', 'gemini', 'ollama', 'pixelrouter', 'haryai').
+        provider (str): The provider to use ('openai', 'diffusers', 'gemini', 'pixelrouter', 'haryai').
         height (int): The height of the output image. None lets the provider pick.
         width (int): The width of the output image. None lets the provider pick.
         n_images (int): Number of images to generate.
@@ -579,8 +499,6 @@ def generate_image(
             model = "runwayml/stable-diffusion-v1-5"
         elif provider == "gemini":
             model = "gemini-3.1-flash-image"
-        elif provider == "ollama":
-            model = "x/z-image-turbo"
         elif provider == "haryai":
             model = "gpt-image-2.6-flare"
 
@@ -642,20 +560,6 @@ def generate_image(
             attachments=attachments,
             n_images=n_images,
             api_key=api_key
-        )
-        all_generated_pil_images.extend(images)
-
-    elif provider == "ollama":
-        if attachments:
-            raise ValueError("Image editing not supported with ollama provider")
-
-        images = ollama_image_gen(
-            prompt=prompt,
-            model=model,
-            height=height or 1024,
-            width=width or 1024,
-            n_images=n_images,
-            api_url=api_url
         )
         all_generated_pil_images.extend(images)
 

@@ -3941,10 +3941,6 @@ _IMAGE_MODELS_FALLBACK = {
         {"value": "black-forest-labs/FLUX-1.1-pro", "display_name": "FLUX 1.1 Pro"},
         {"value": "black-forest-labs/FLUX-1-schnell", "display_name": "FLUX.1 Schnell"},
     ],
-    "ollama": [
-        {"value": "x/z-image-turbo", "display_name": "Z-Image Turbo (6B)"},
-        {"value": "x/flux2-klein", "display_name": "FLUX.2 Klein (4B)"},
-    ],
     "bagel": [
         {"value": "bagel-image-v1", "display_name": "Bagel Image v1"},
     ],
@@ -4673,12 +4669,6 @@ def diffusers_search_api():
 
 DIFFUSERS_DOWNLOAD_JOBS = {}
 
-# ---------------------------------------------------------------------------
-# Ollama model pull state
-# ---------------------------------------------------------------------------
-OLLAMA_DOWNLOAD_JOBS = {}
-
-
 def _diffusers_download_worker(repo_id: str, job_id: str):
     """Download a diffusers model into the HF cache with live progress tracking.
 
@@ -4834,118 +4824,6 @@ def diffusers_download_status_api():
 def diffusers_cached_api():
     from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
     return jsonify({"models": _scan_hf_diffusers_cache(), "error": None})
-
-@app.route('/api/ollama/download', methods=['POST'])
-def ollama_download_api():
-    """Pull an Ollama image generation model in the background."""
-    data = request.get_json() or {}
-    model = data.get('model', '').strip()
-    if not model:
-        return jsonify({"error": "model required"}), 400
-
-    base_url = (
-        data.get('base_url')
-        or os.environ.get('OLLAMA_API_URL')
-        or os.environ.get('OLLAMA_HOST')
-        or 'http://localhost:11434'
-    )
-    base_url = base_url.strip().rstrip('/')
-    if not base_url.startswith(('http://', 'https://')):
-        base_url = f"http://{base_url}"
-
-    job_id = f"ollama_dl_{model.replace('/', '_').replace(':', '_')}"
-    if job_id in OLLAMA_DOWNLOAD_JOBS and OLLAMA_DOWNLOAD_JOBS[job_id].get("status") == "downloading":
-        return jsonify({
-            "job_id": job_id,
-            "status": "downloading",
-            "model": model,
-            "message": "Already downloading.",
-        })
-
-    OLLAMA_DOWNLOAD_JOBS[job_id] = {
-        "status": "downloading",
-        "model": model,
-        "message": "Pulling model...",
-        "progress": 0,
-        "started_at": time.time(),
-        "elapsed_seconds": 0,
-    }
-    threading.Thread(target=_ollama_pull_worker, args=(model, base_url, job_id), daemon=True).start()
-    return jsonify({
-        "job_id": job_id,
-        "status": "downloading",
-        "model": model,
-        "message": "Pull started.",
-    })
-
-
-@app.route('/api/ollama/download_status', methods=['GET'])
-def ollama_download_status_api():
-    job_id = request.args.get('job_id', '').strip()
-    if not job_id:
-        return jsonify({"error": "job_id required"}), 400
-    job = OLLAMA_DOWNLOAD_JOBS.get(job_id, {"status": "unknown", "message": "Job not found."}).copy()
-    if job.get("started_at"):
-        job["elapsed_seconds"] = int(time.time() - job["started_at"])
-    return jsonify(job)
-
-
-def _ollama_pull_worker(model: str, base_url: str, job_id: str):
-    """Stream an Ollama pull and report progress."""
-    import urllib.request
-    import json
-
-    start = time.time()
-
-    def _update(**kwargs):
-        OLLAMA_DOWNLOAD_JOBS[job_id].update(kwargs)
-
-    try:
-        payload = json.dumps({"name": model, "stream": True}).encode("utf-8")
-        req = urllib.request.Request(
-            f"{base_url}/api/pull",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            for line in resp:
-                if not line:
-                    continue
-                try:
-                    chunk = json.loads(line.decode("utf-8").strip())
-                except Exception:
-                    continue
-                status = chunk.get("status", "")
-                total = chunk.get("total") or chunk.get("completed") or 0
-                completed = chunk.get("completed") or 0
-                progress = None
-                if total and total > 0 and completed:
-                    progress = min(100, int((completed / total) * 100))
-                _update(
-                    status="downloading",
-                    message=status,
-                    progress=progress,
-                    elapsed_seconds=int(time.time() - start),
-                    raw=chunk,
-                )
-                if chunk.get("status") == "success" or chunk.get("done"):
-                    break
-        _update(
-            status="completed",
-            message=f"Model {model} pulled successfully.",
-            progress=100,
-            elapsed_seconds=int(time.time() - start),
-        )
-    except Exception as e:
-        _update(
-            status="failed",
-            message=str(e),
-            elapsed_seconds=int(time.time() - start),
-        )
-
-
-
 
 @app.route("/api/generate_video", methods=["POST"])
 def generate_video_api():
@@ -7741,12 +7619,6 @@ if __name__ == "__main__":
 # ---------------------------------------------------------------------------
 
 DIFFUSERS_DOWNLOAD_JOBS = {}
-
-# ---------------------------------------------------------------------------
-# Ollama model pull state
-# ---------------------------------------------------------------------------
-OLLAMA_DOWNLOAD_JOBS = {}
-
 
 def _diffusers_search_huggingface(query: str, limit: int = 20):
     """Search HuggingFace Hub for text-to-image diffusers models."""
