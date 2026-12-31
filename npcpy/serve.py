@@ -4881,14 +4881,22 @@ def generate_video_api():
 def get_video_models_api():
     """
     API endpoint to retrieve available video generation models.
+
+    Models come from live discovery (litellm's runtime registries + configured
+    provider API keys) rather than a hardcoded list, so they stay current.
     """
-    video_models = [
-        {"value": "veo-3.1-generate-preview", "display_name": "Veo 3.1 | gemini", "provider": "gemini", "max_duration": 8},
-        {"value": "veo-3.1-fast-generate-preview", "display_name": "Veo 3.1 Fast | gemini", "provider": "gemini", "max_duration": 8},
-        {"value": "veo-2.0-generate-001", "display_name": "Veo 2 | gemini", "provider": "gemini", "max_duration": 8},
-        {"value": "damo-vilab/text-to-video-ms-1.7b", "display_name": "ModelScope 1.7B (Local) | diffusers", "provider": "diffusers", "max_duration": 4},
-    ]
-    return jsonify({"models": video_models, "error": None})
+    try:
+        from npcpy.video_providers import discover_video_models, discover_video_providers
+        video_models = discover_video_models()
+        return jsonify({
+            "models": video_models,
+            "providers": discover_video_providers(),
+            "error": None,
+        })
+    except Exception as e:
+        print(f"[video_models] discovery failed: {e}")
+        traceback.print_exc()
+        return jsonify({"models": [], "providers": [], "error": str(e)}), 500
 @app.route("/api/text_predict", methods=["POST"])
 def text_predict():
     data = request.json
