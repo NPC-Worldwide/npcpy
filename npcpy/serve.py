@@ -4673,23 +4673,101 @@ def diffusers_search_api():
 
 DIFFUSERS_DOWNLOAD_JOBS = {}
 
+# ---------------------------------------------------------------------------
+# Ollama model pull state
+# ---------------------------------------------------------------------------
+OLLAMA_DOWNLOAD_JOBS = {}
+
 
 def _diffusers_download_worker(repo_id: str, job_id: str):
-    """Download a diffusers model into the HF cache without loading it."""
+    """Download a diffusers model into the HF cache with progress tracking."""
+    import time
+    from huggingface_hub import snapshot_download, HfApi
+    from huggingface_hub.constants import HUGGINGFACE_HUB_CACHE
+    from pathlib import Path
+
+    start = time.time()
+
+    def _update(**kwargs):
+        DIFFUSERS_DOWNLOAD_JOBS[job_id].update(kwargs)
+
+    _update(
+        status="downloading",
+        repo_id=repo_id,
+        message="Resolving model files...",
+        started_at=start,
+        progress=0,
+        downloaded_bytes=0,
+        total_bytes=None,
+        elapsed_seconds=0,
+    )
+
     try:
-        from huggingface_hub import snapshot_download
-        snapshot_download(repo_id, repo_type="model")
-        DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
-            "status": "completed",
-            "repo_id": repo_id,
-            "message": "Model downloaded and cached.",
-        }
+        # Try to get total size ahead of time so we can report percent/ETA.
+        try:
+            api = HfApi()
+            info = api.model_info(repo_id)
+            siblings = getattr(info, "siblings", None) or []
+            total = 0
+            for sibling in siblings:
+                size = getattr(sibling, "size", None)
+                if isinstance(size, (int, float)):
+                    total += int(size)
+            if total > 0:
+                _update(total_bytes=total)
+        except Exception as e:
+            print(f"[diffusers:{job_id}] could not pre-compute total size: {e}")
+
+        # Download.  huggingface_hub does not expose per-file progress in the
+        # public API, so we poll the cache folder size as a proxy.
+        snapshot_download(
+            repo_id,
+            repo_type="model",
+            resume_download=True,
+            local_files_only=False,
+        )
+
+        folder_name = repo_id.replace("/", "--")
+        cache_dir = Path(HUGGINGFACE_HUB_CACHE)
+        folder = cache_dir / f"models--{folder_name}"
+        total = DIFFUSERS_DOWNLOAD_JOBS[job_id].get("total_bytes") or 0
+        last_size = 0
+        stable_for = 0
+        while True:
+            size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
+            elapsed = time.time() - start
+            progress = min(100, int((size / total) * 100)) if total and total > 0 else None
+            _update(
+                downloaded_bytes=size,
+                progress=progress,
+                elapsed_seconds=int(elapsed),
+                message=f"Downloading {repo_id} ({progress or 0}%)",
+            )
+            if size == last_size:
+                stable_for += 1
+                if stable_for >= 6:  # ~3s stable -> assume done
+                    break
+            else:
+                stable_for = 0
+            last_size = size
+            time.sleep(0.5)
+
+        elapsed = time.time() - start
+        _update(
+            status="completed",
+            message=f"Model downloaded and cached in {elapsed:.1f}s.",
+            progress=100,
+            elapsed_seconds=int(elapsed),
+        )
     except Exception as e:
-        DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
-            "status": "failed",
-            "repo_id": repo_id,
-            "message": str(e),
-        }
+        elapsed = time.time() - start
+        err_msg = str(e)
+        print(f"[diffusers:{job_id}] download failed: {err_msg}")
+        _update(
+            status="failed",
+            message=err_msg,
+            elapsed_seconds=int(elapsed),
+        )
 
 
 @app.route('/api/diffusers/download', methods=['POST'])
@@ -4699,20 +4777,26 @@ def diffusers_download_api():
     if not repo_id:
         return jsonify({"error": "repo_id required"}), 400
 
-    job_id = f"diff_dl_{repo_id.replace('/', '_')}_{datetime.datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
-
     from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
     cached = [m for m in _scan_hf_diffusers_cache() if m["value"] == repo_id]
     if cached:
         return jsonify({"job_id": None, "status": "cached", "repo_id": repo_id, "message": "Model already cached."})
 
+    job_id = f"diff_dl_{repo_id.replace('/', '_')}_{datetime.datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
     DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
         "status": "downloading",
         "repo_id": repo_id,
-        "message": "Download started in background.",
+        "message": "Download started.",
+        "progress": 0,
+        "elapsed_seconds": 0,
     }
     threading.Thread(target=_diffusers_download_worker, args=(repo_id, job_id), daemon=True).start()
-    return jsonify({"job_id": job_id, "status": "downloading", "repo_id": repo_id, "message": "Download started."})
+    return jsonify({
+        "job_id": job_id,
+        "status": "downloading",
+        "repo_id": repo_id,
+        "message": "Download started.",
+    })
 
 
 @app.route('/api/diffusers/download_status', methods=['GET'])
@@ -4720,13 +4804,133 @@ def diffusers_download_status_api():
     job_id = request.args.get('job_id', '').strip()
     if not job_id:
         return jsonify({"error": "job_id required"}), 400
-    return jsonify(DIFFUSERS_DOWNLOAD_JOBS.get(job_id, {"status": "unknown", "message": "Job not found."}))
+    job = DIFFUSERS_DOWNLOAD_JOBS.get(job_id, {"status": "unknown", "message": "Job not found."}).copy()
+    if job.get("status") == "downloading" and job.get("started_at"):
+        import time
+        job["elapsed_seconds"] = int(time.time() - job["started_at"])
+        total = job.get("total_bytes")
+        progress = job.get("progress")
+        if total and progress and 0 < progress < 100:
+            elapsed = job["elapsed_seconds"]
+            eta = int(elapsed * (100 - progress) / progress) if progress else None
+            job["eta_seconds"] = eta
+    return jsonify(job)
 
 
 @app.route('/api/diffusers/cached', methods=['GET'])
 def diffusers_cached_api():
     from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
     return jsonify({"models": _scan_hf_diffusers_cache(), "error": None})
+
+@app.route('/api/ollama/download', methods=['POST'])
+def ollama_download_api():
+    """Pull an Ollama image generation model in the background."""
+    data = request.get_json() or {}
+    model = data.get('model', '').strip()
+    if not model:
+        return jsonify({"error": "model required"}), 400
+
+    base_url = (
+        data.get('base_url')
+        or os.environ.get('OLLAMA_API_URL')
+        or os.environ.get('OLLAMA_HOST')
+        or 'http://localhost:11434'
+    )
+    base_url = base_url.strip().rstrip('/')
+    if not base_url.startswith(('http://', 'https://')):
+        base_url = f"http://{base_url}"
+
+    job_id = f"ollama_dl_{model.replace('/', '_').replace(':', '_')}"
+    if job_id in OLLAMA_DOWNLOAD_JOBS and OLLAMA_DOWNLOAD_JOBS[job_id].get("status") == "downloading":
+        return jsonify({
+            "job_id": job_id,
+            "status": "downloading",
+            "model": model,
+            "message": "Already downloading.",
+        })
+
+    OLLAMA_DOWNLOAD_JOBS[job_id] = {
+        "status": "downloading",
+        "model": model,
+        "message": "Pulling model...",
+        "progress": 0,
+        "started_at": time.time(),
+        "elapsed_seconds": 0,
+    }
+    threading.Thread(target=_ollama_pull_worker, args=(model, base_url, job_id), daemon=True).start()
+    return jsonify({
+        "job_id": job_id,
+        "status": "downloading",
+        "model": model,
+        "message": "Pull started.",
+    })
+
+
+@app.route('/api/ollama/download_status', methods=['GET'])
+def ollama_download_status_api():
+    job_id = request.args.get('job_id', '').strip()
+    if not job_id:
+        return jsonify({"error": "job_id required"}), 400
+    job = OLLAMA_DOWNLOAD_JOBS.get(job_id, {"status": "unknown", "message": "Job not found."}).copy()
+    if job.get("started_at"):
+        job["elapsed_seconds"] = int(time.time() - job["started_at"])
+    return jsonify(job)
+
+
+def _ollama_pull_worker(model: str, base_url: str, job_id: str):
+    """Stream an Ollama pull and report progress."""
+    import urllib.request
+    import json
+
+    start = time.time()
+
+    def _update(**kwargs):
+        OLLAMA_DOWNLOAD_JOBS[job_id].update(kwargs)
+
+    try:
+        payload = json.dumps({"name": model, "stream": True}).encode("utf-8")
+        req = urllib.request.Request(
+            f"{base_url}/api/pull",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            for line in resp:
+                if not line:
+                    continue
+                try:
+                    chunk = json.loads(line.decode("utf-8").strip())
+                except Exception:
+                    continue
+                status = chunk.get("status", "")
+                total = chunk.get("total") or chunk.get("completed") or 0
+                completed = chunk.get("completed") or 0
+                progress = None
+                if total and total > 0 and completed:
+                    progress = min(100, int((completed / total) * 100))
+                _update(
+                    status="downloading",
+                    message=status,
+                    progress=progress,
+                    elapsed_seconds=int(time.time() - start),
+                    raw=chunk,
+                )
+                if chunk.get("status") == "success" or chunk.get("done"):
+                    break
+        _update(
+            status="completed",
+            message=f"Model {model} pulled successfully.",
+            progress=100,
+            elapsed_seconds=int(time.time() - start),
+        )
+    except Exception as e:
+        _update(
+            status="failed",
+            message=str(e),
+            elapsed_seconds=int(time.time() - start),
+        )
+
 
 
 
@@ -7525,6 +7729,11 @@ if __name__ == "__main__":
 
 DIFFUSERS_DOWNLOAD_JOBS = {}
 
+# ---------------------------------------------------------------------------
+# Ollama model pull state
+# ---------------------------------------------------------------------------
+OLLAMA_DOWNLOAD_JOBS = {}
+
 
 def _diffusers_search_huggingface(query: str, limit: int = 20):
     """Search HuggingFace Hub for text-to-image diffusers models."""
@@ -7557,26 +7766,6 @@ def _diffusers_search_huggingface(query: str, limit: int = 20):
     return results
 
 
-def _diffusers_download_worker(repo_id: str, job_id: str, cache_dir: str = None):
-    """Background worker that downloads a diffusers model into the HF cache."""
-    try:
-        from diffusers import DiffusionPipeline
-        kwargs = {"torch_dtype": None}
-        if cache_dir:
-            kwargs["cache_dir"] = cache_dir
-        # Load and immediately discard; from_pretrained downloads to cache.
-        pipe = DiffusionPipeline.from_pretrained(repo_id, **kwargs)
-        DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
-            "status": "completed",
-            "repo_id": repo_id,
-            "message": "Model downloaded and cached.",
-        }
-        del pipe
-    except Exception as e:
-        DIFFUSERS_DOWNLOAD_JOBS[job_id] = {
-            "status": "failed",
-            "repo_id": repo_id,
-            "message": str(e),
-        }
+
 
 
