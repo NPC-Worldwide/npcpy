@@ -1585,7 +1585,14 @@ response = get_llm_response("Say hello in one short sentence.", model="deepseek-
 print(response["response"])
 ```
 
-To send requests somewhere else, such as a proxy, pass `api_url=` to the call, or set `api_url` in an `.npc` or team file. An `api_url` from a file is used for `gmi` only when that NPC or team's provider is `gmi`.
+`provider="gmi"` always talks to GMI Cloud, so leave `api_url` unset; any other address raises a `ValueError`. To go through a proxy or a custom address, use `provider="openai-like"` with that `api_url`, and pass the key as `api_key` because `openai-like` does not read `GMI_API_KEY`:
+
+```python
+import os
+
+response = get_llm_response("Say hello in one short sentence.", model="deepseek-ai/DeepSeek-V4-Flash", provider="openai-like",
+                            api_url="http://localhost:8000/v1", api_key=os.environ["GMI_API_KEY"])
+```
 
 </details>
 

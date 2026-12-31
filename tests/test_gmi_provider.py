@@ -1,104 +1,23 @@
-"""GMI Cloud (provider="gmi") through LiteLLM: routing, streaming, tools, errors and explicit api_url.
+"""GMI Cloud (provider="gmi"): default routing, and the error for an api_url it would not use.
 
-Nothing here contacts a real provider. """
+Outgoing requests are recorded and never sent.
+"""
 
-import json
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from npcpy import serve
-from npcpy.llm_funcs import get_llm_response
+from npcpy.llm_funcs import get_litellm_response, get_llm_response
 from npcpy.npc_compiler import NPC, Agent, Team
 
 MODEL = "deepseek-ai/DeepSeek-V4-Flash"
-TOOLS = [{"type": "function", "function": {"name": "add", "parameters": {
-    "type": "object", "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}}}}}]
-
-
-class Handler(BaseHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-    def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        self.server.requests.append((self.path, self.headers["Authorization"], body))
-        if body["model"] == "bad-key":
-            return self._send(401, "application/json", json.dumps({"error": {"message": "invalid key"}}))
-        message, finish = {"role": "assistant", "content": "hi"}, "stop"
-        if body.get("tools"):
-            call = {"index": 0, "id": "call_1", "type": "function",
-                    "function": {"name": "add", "arguments": '{"a": 1, "b": 2}'}}
-            message, finish = {"role": "assistant", "content": None, "tool_calls": [call]}, "tool_calls"
-        reply = {"id": "x", "created": 1, "model": body["model"], "service_tier": "on_demand"}
-        if body.get("stream"):
-            events = "".join(
-                "data: " + json.dumps({**reply, "object": "chat.completion.chunk", "choices": [
-                    {"index": 0, "delta": delta, "finish_reason": reason}]}) + "\n\n"
-                for delta, reason in ((message, None), ({}, finish))
-            )
-            return self._send(200, "text/event-stream", events + "data: [DONE]\n\n")
-        self._send(200, "application/json", json.dumps({**reply, "object": "chat.completion", "choices": [
-            {"index": 0, "message": message, "finish_reason": finish}]}))
-
-    def _send(self, status, content_type, text):
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(text.encode())))
-        self.end_headers()
-        self.wfile.write(text.encode())
-
-
-@pytest.fixture
-def server(monkeypatch):
-    # A request that misses the local server must fail instead of leaving the machine.
-    for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
-        monkeypatch.setenv(name, "http://127.0.0.1:9")
-    for name in ("NO_PROXY", "no_proxy"):
-        monkeypatch.setenv(name, "127.0.0.1")
-    monkeypatch.setenv("GMI_API_KEY", "gmi-test-key")
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    httpd.requests = []
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    httpd.url = f"http://127.0.0.1:{httpd.server_port}/v1"
-    yield httpd
-    httpd.shutdown()
-    httpd.server_close()
-
-
-def ask(server, **kwargs):
-    return get_llm_response("hello", **{"model": MODEL, "provider": "gmi", "api_url": server.url, **kwargs})
-
-
-def test_request_url_auth_and_model(server):
-    assert ask(server)["response"] == "hi"
-    path, auth, body = server.requests[0]
-    assert (path, auth, body["model"]) == ("/v1/chat/completions", "Bearer gmi-test-key", MODEL)
-
-
-def test_streaming(server):
-    chunks = ask(server, stream=True)["response"]
-    # npcpy appends its own usage event, a plain dict, after the provider chunks.
-    assert "".join(c.choices[0].delta.content or "" for c in chunks if not isinstance(c, dict)) == "hi"
-    assert server.requests[0][2]["stream"] is True
-
-
-def test_tool_call(server):
-    result = ask(server, tools=TOOLS, tool_map={"add": lambda a, b: a + b}, auto_process_tool_calls=True)
-    assert result["tool_results"][0]["result"] == 3
-    assert server.requests[0][2]["tools"][0]["function"]["name"] == "add"
-
-
-def test_error_from_the_endpoint_is_raised(server):
-    with pytest.raises(Exception, match="invalid key"):
-        ask(server, model="bad-key")
-
-
+GMI_URL = "https://api.gmi-serving.com/v1"
+PROXY = "http://proxy.invalid/v1"
+GMI = ("api.gmi-serving.com", "ENV-GMI")
 CORP = "api_url: http://corp.invalid/v1\n"
-CORP_TEAM = "model: m\nprovider: openai-like\n" + CORP + "api_key: CORP-KEY\n"
+HINT = 'provider="openai-like"'
 
 
 @pytest.fixture
@@ -107,14 +26,12 @@ def sent(monkeypatch):
     requests = []
 
     def fake_send(client, request, **kwargs):
-        headers = request.headers
-        key = headers.get("authorization") or headers.get("x-api-key") or headers.get("x-goog-api-key") or ""
-        requests.append((request.url.host, key.removeprefix("Bearer ")))
+        requests.append((request.url.host, request.headers.get("authorization", "").removeprefix("Bearer ")))
         raise RuntimeError("blocked")
 
     monkeypatch.setattr(httpx.Client, "send", fake_send)
-    for name in ("GMI", "OPENAI"):
-        monkeypatch.setenv(name + "_API_KEY", "ENV-" + name)
+    monkeypatch.setenv("GMI_API_KEY", "ENV-GMI")
+    monkeypatch.setenv("OPENAI_API_KEY", "ENV-OPENAI")
     return requests
 
 
@@ -137,46 +54,62 @@ def corp_npc(provider):
                api_url="http://corp.invalid/v1", api_key="CORP-KEY")
 
 
-GMI = ("api.gmi-serving.com", "ENV-GMI")
-OWN = ("corp.invalid", "ENV-GMI")
+@pytest.mark.parametrize("api_url", [None, "", GMI_URL, GMI_URL + "/"])
+def test_gmi_cloud_itself(sent, api_url):
+    assert first_request(sent, model=MODEL, provider="gmi", api_url=api_url) == GMI
 
 
-def test_default_endpoint_and_key(sent):
-    assert first_request(sent, model=MODEL, provider="gmi") == GMI
+@pytest.mark.parametrize("call", [get_llm_response, get_litellm_response])
+@pytest.mark.parametrize("stream", [False, True])
+def test_other_api_url_raises_before_any_request(sent, call, stream):
+    with pytest.raises(ValueError, match=HINT):
+        call("hello", model=MODEL, provider="gmi", api_url=PROXY, stream=stream)
+    assert sent == []
 
 
-@pytest.mark.parametrize("ctx,npc,expected", [
-    ("model: m\n", "model: m\nprovider: gmi\n" + CORP, OWN),
-    ("model: m\nprovider: gmi\n" + CORP, "", OWN),
-    ("model: m\nprovider: openai-like\n" + CORP, "model: m\nprovider: gmi\n", GMI),
-    ("model: m\n" + CORP, "model: m\nprovider: gmi\n", GMI),
-    ("model: m\nprovider: openai-like\n" + CORP, "", ("corp.invalid", "ENV-OPENAI")),
+def test_suggested_openai_like_call_reaches_the_proxy(sent):
+    request = first_request(sent, model=MODEL, provider="openai-like", api_url=PROXY, api_key="ENV-GMI")
+    assert request == ("proxy.invalid", "ENV-GMI")
+
+
+@pytest.mark.parametrize("provider", ["openai-like", "lmstudio", "llamacpp-server", "omlx"])
+def test_providers_that_use_api_url_still_do(sent, provider):
+    assert first_request(sent, model="m", provider=provider, api_url=PROXY, api_key="k") == ("proxy.invalid", "k")
+
+
+@pytest.mark.parametrize("ctx,npc", [
+    ("model: m\n", "model: m\nprovider: gmi\n" + CORP),
+    ("model: m\nprovider: gmi\n" + CORP, ""),
 ])
-def test_api_url_from_npc_and_team_files(sent, tmp_path, ctx, npc, expected):
+def test_api_url_written_for_gmi_raises(sent, tmp_path, ctx, npc):
     team = load_team(tmp_path, ctx, npc)
-    assert first_request(sent, npc=team.npcs["a"], team=team) == expected
+    with pytest.raises(ValueError, match=HINT):
+        get_llm_response("hello", npc=team.npcs["a"], team=team)
+    assert sent == []
 
 
-def test_another_providers_npc_url_is_not_used_for_gmi(sent):
-    assert first_request(sent, npc=corp_npc("openai-like"), model="m", provider="gmi") == ("api.gmi-serving.com", "CORP-KEY")
+@pytest.mark.parametrize("ctx", ["model: m\nprovider: openai-like\n" + CORP, "model: m\n" + CORP])
+def test_team_url_for_another_provider_is_not_an_error(sent, tmp_path, ctx):
+    team = load_team(tmp_path, ctx, "model: m\nprovider: gmi\n")
+    assert first_request(sent, npc=team.npcs["a"], team=team) == GMI
 
 
-def test_agent_does_not_take_another_providers_url_to_gmi(sent):
+def test_npc_url_for_another_provider_is_not_an_error(sent):
+    request = first_request(sent, npc=corp_npc("openai-like"), model="m", provider="gmi")
+    assert request == ("api.gmi-serving.com", "CORP-KEY")
+
+
+def test_agent_built_from_another_providers_npc_is_not_an_error(sent):
     agent = Agent(npc=corp_npc("openai-like"), provider="gmi", model="m")
     with pytest.raises(Exception):
         agent.get_llm_response("hello")
     assert sent[0] == ("api.gmi-serving.com", "CORP-KEY")
 
 
-def test_explicit_api_url_wins_over_the_npc(sent):
-    request = first_request(sent, npc=corp_npc("gmi"), model="m", provider="gmi", api_url="http://mine.invalid/v1")
-    assert request == ("mine.invalid", "CORP-KEY")
-
-
 @pytest.mark.parametrize("npc_provider,requested,expected", [
-    ("gmi", None, OWN),
-    ("openai-like", None, GMI),
-    ("openai-like", "http://mine.invalid/v1", ("mine.invalid", "ENV-GMI")),
+    ("openai-like", None, [GMI]),
+    ("openai-like", PROXY, []),
+    ("gmi", None, []),
 ])
 @pytest.mark.parametrize("mode", ["chat", "tool_agent"])
 def test_server_stream(sent, monkeypatch, tmp_path, mode, npc_provider, requested, expected):
@@ -184,8 +117,10 @@ def test_server_stream(sent, monkeypatch, tmp_path, mode, npc_provider, requeste
     monkeypatch.setattr(serve.app, "registered_teams", {"t": SimpleNamespace(npcs={"n": npc})}, raising=False)
     monkeypatch.setitem(serve.app.config, "DB_PATH", str(tmp_path / "history.db"))
     with serve.app.test_client() as client:
-        client.post("/api/stream", json={
+        body = client.post("/api/stream", json={
             "commandstr": "hello", "conversationId": "c", "npc": "n", "model": "m", "provider": "gmi",
             "executionMode": mode, "api_url": requested,
-        }).get_data()
-    assert sent[0] == expected
+        }).get_data(as_text=True)
+    assert sorted(set(sent)) == expected
+    if not expected:
+        assert "openai-like" in body
