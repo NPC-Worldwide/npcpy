@@ -83,6 +83,13 @@ configs = NPCArray.meshgrid(
 )
 print(configs.shape)  # (6,) -- 2 models x 3 temperatures
 
+# Plural aliases also work:
+configs = NPCArray.meshgrid(
+    models=['llama3.2', 'gemma3:1b'],
+    providers=['ollama'],
+    temperatures=[0.0, 0.5, 1.0]
+)
+
 result = configs.infer("Complete: The quick brown fox").collect()
 for i, spec in enumerate(configs.specs):
     print(f"{spec.model_ref} @ temp={spec.config['temperature']}: {result.data[i, 0][:60]}...")

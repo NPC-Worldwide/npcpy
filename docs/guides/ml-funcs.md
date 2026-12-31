@@ -197,7 +197,7 @@ for i, s in enumerate(scores["all_scores"]):
 
 ## ensemble_predict
 
-`ensemble_predict` combines predictions from multiple models using voting, averaging, or weighted averaging.
+`ensemble_predict` combines predictions from multiple models using voting, averaging, weighted averaging, or stacked generalization. For classification models it averages **probabilities** (when every model exposes `predict_proba`) rather than raw class labels, which is the standard approach.
 
 ```python
 from npcpy.ml_funcs import ensemble_predict
@@ -217,13 +217,29 @@ print(predictions["method"])            # "vote"
 # Simple averaging (regression or probabilities)
 predictions = ensemble_predict(X_test, result["models"], method="average")
 
-# Weighted averaging
+# Weighted averaging (weights are normalized to sum to 1)
 predictions = ensemble_predict(
     X_test,
     result["models"],
     method="weighted",
     weights=[0.2, 0.3, 0.5],
 )
+
+# Stacked generalization (meta-learner trained on the base models' predictions)
+predictions = ensemble_predict(
+    X_test,
+    result["models"],
+    method="stack",
+    meta_X=X_train,
+    meta_y=y_train,
+)
+
+# Or pass a pre-fitted meta-model
+from sklearn.linear_model import LogisticRegression
+meta = LogisticRegression().fit(
+    np.array([m.predict(X_train) for m in result["models"]]).T, y_train
+)
+predictions = ensemble_predict(X_test, result["models"], method="stack", stack_model=meta)
 ```
 
 The returned dict contains:
@@ -231,14 +247,17 @@ The returned dict contains:
 - `predictions` -- the ensemble predictions
 - `individual_predictions` -- a 2D array of each model's predictions
 - `method` -- the method used
+- `weights` -- the normalized weights used (weighted method only)
+- `meta_model` -- the meta-learner (stack method only)
 
 ### Ensemble Methods
 
 | Method | Description |
 |--------|-------------|
-| `vote` | Majority voting across models (classification). Uses `scipy.stats.mode`. |
+| `vote` | Majority voting across models (classification). Falls back to the mean for continuous predictions. |
 | `average` | Simple mean of all model predictions (regression). |
-| `weighted` | Weighted sum of predictions. Pass `weights` as a list of floats. |
+| `weighted` | Weighted sum of predictions. Pass `weights` as a list of floats (normalized to sum to 1). |
+| `stack` | Stacked generalization. Trains a meta-learner on the base models' predictions (`meta_X`/`meta_y`), or accepts a pre-fitted `stack_model`. |
 
 ## cross_validate
 

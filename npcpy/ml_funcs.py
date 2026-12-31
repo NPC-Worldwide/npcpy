@@ -610,7 +610,12 @@ def ensemble_predict(
     X: Any,
     models: List[Any],
     method: str = "vote",
-    weights: List[float] = None
+    weights: List[float] = None,
+    stack_model: Any = None,
+    meta_model: Any = None,
+    meta_X: Any = None,
+    meta_y: Any = None,
+    average_proba: bool = None
 ) -> Dict[str, Any]:
     """
     Ensemble predictions from multiple models.
@@ -619,22 +624,121 @@ def ensemble_predict(
         X: Input features
         models: List of fitted models
         method: 'vote', 'average', 'weighted', 'stack'
-        weights: Model weights for weighted averaging
+            - 'vote': majority vote (classification); falls back to the
+              mean for numeric predictions
+            - 'average': simple mean of model predictions
+            - 'weighted': weighted sum; pass ``weights`` (normalized)
+            - 'stack': stacked generalization. A meta-learner is trained on
+              the models' predictions. Requires ``meta_X``/``meta_y`` (or
+              ``stack_model``/``meta_model`` already fitted).
+        weights: Model weights for weighted averaging. Normalized to sum to 1.
+        stack_model: Optional fitted meta-model for stacking
+        meta_model: Alias for stack_model
+        meta_X: Features used to train the meta-model (stacking)
+        meta_y: Targets used to train the meta-model (stacking)
+        average_proba: For 'average'/'weighted', average class probabilities
+            (when every model exposes predict_proba) and argmax them, instead
+            of averaging raw class predictions. Auto-detected by default for
+            classification models.
 
     Returns:
-        Dict with ensemble predictions
+        Dict with:
+            - 'predictions': the ensemble predictions
+            - 'individual_predictions': 2D array of each model's predictions
+            - 'method': the method used
+            - 'weights': normalized weights used (weighted method)
+            - 'meta_model': the meta-learner (stack method)
+            - 'probabilities': averaged class probabilities (average/weighted)
+            - 'proba_averaged': True if probabilities were averaged
     """
+    if not models:
+        raise ValueError("No models provided for ensembling.")
+
     all_preds = []
     for m in models:
         pred = m.predict(X)
-        all_preds.append(pred)
+        all_preds.append(np.atleast_1d(np.asarray(pred)))
 
     all_preds = np.array(all_preds)
 
+    # For classification models, 'average'/'weighted' can average probabilities
+    # (the standard approach) instead of averaging raw class labels.
+    use_proba = False
+    if average_proba is not None:
+        use_proba = average_proba
+    elif method in ("average", "weighted"):
+        try:
+            # Only average probabilities when every model can produce them.
+            probas_check = [m.predict_proba(X) for m in models]
+            probas_check = np.array(probas_check)
+            if probas_check.ndim == 3 and probas_check.shape[-1] > 1:
+                use_proba = True
+        except Exception:
+            use_proba = False
+
+    if not use_proba and method in ("average", "weighted"):
+        # Without predict_proba, averaging raw class labels is not meaningful
+        # for classification. Fall back to majority vote and say so.
+        try:
+            from sklearn.base import is_classifier
+            if any(is_classifier(m) for m in models):
+                from scipy import stats
+                ensemble_pred, _ = stats.mode(all_preds, axis=0)
+                ensemble_pred = np.array(ensemble_pred.flatten())
+                return {
+                    'predictions': ensemble_pred,
+                    'individual_predictions': all_preds,
+                    'method': 'vote',
+                    'fallback_from': method,
+                    'proba_averaged': False,
+                }
+        except Exception:
+            pass
+
+    if use_proba:
+        probas = np.array([m.predict_proba(X) for m in models])
+        if weights is not None:
+            weights_arr = np.array(weights, dtype=float).reshape(-1, 1, 1)
+            total = weights_arr.sum()
+            if total <= 0:
+                raise ValueError("Weights must sum to a positive value.")
+            weights_arr = weights_arr / total
+        else:
+            weights_arr = np.array([1.0 / len(models)] * len(models)).reshape(-1, 1, 1)
+        proba_sum = np.sum(probas * weights_arr, axis=0)
+        ensemble_pred = np.argmax(proba_sum, axis=1)
+        # Map argmax back to the original class labels when they are not 0..k-1
+        try:
+            classes = models[0].classes_
+            if len(classes) == proba_sum.shape[1]:
+                ensemble_pred = classes[ensemble_pred]
+        except Exception:
+            pass
+        result = {
+            'predictions': ensemble_pred,
+            'individual_predictions': all_preds,
+            'method': method,
+            'probabilities': proba_sum,
+            'proba_averaged': True,
+        }
+        if method == "weighted":
+            result['weights'] = weights_arr.reshape(-1).tolist()
+        return result
+
     if method == "vote":
         from scipy import stats
-        ensemble_pred, _ = stats.mode(all_preds, axis=0)
-        ensemble_pred = ensemble_pred.flatten()
+        try:
+            ensemble_pred, _ = stats.mode(all_preds, axis=0)
+            ensemble_pred = np.array(ensemble_pred.flatten())
+            # Majority vote is meaningful for few discrete classes. If the
+            # predictions look continuous (many unique values), fall back to
+            # the mean instead of picking a bogus mode.
+            flat = np.concatenate([np.atleast_1d(p).ravel() for p in all_preds])
+            n_unique = len(np.unique(flat))
+            if n_unique > max(10, flat.size // 5):
+                ensemble_pred = np.mean(all_preds, axis=0)
+        except Exception:
+            ensemble_pred = np.mean(all_preds, axis=0)
 
     elif method == "average":
         ensemble_pred = np.mean(all_preds, axis=0)
@@ -642,17 +746,48 @@ def ensemble_predict(
     elif method == "weighted":
         if weights is None:
             weights = [1.0 / len(models)] * len(models)
-        weights = np.array(weights).reshape(-1, 1)
+        weights = np.array(weights, dtype=float).reshape(-1, 1)
+        total = weights.sum()
+        if total <= 0:
+            raise ValueError("Weights must sum to a positive value.")
+        weights = weights / total
         ensemble_pred = np.sum(all_preds * weights, axis=0)
 
-    else:
-        raise ValueError(f"Unknown ensemble method: {method}")
+    elif method == "stack":
+        meta = stack_model or meta_model
+        if meta is None:
+            if meta_X is None or meta_y is None:
+                raise ValueError(
+                    "Stacking requires meta_X and meta_y to train the meta-model, "
+                    "or a fitted stack_model/meta_model."
+                )
+            # Train meta-model on base-model predictions. Note: meta_X/meta_y
+            # should ideally be out-of-fold predictions (e.g. from cross-validation)
+            # to avoid in-sample overfitting of the meta-learner.
+            meta_preds = np.array([m.predict(meta_X) for m in models]).T
+            from sklearn.linear_model import LogisticRegression
+            meta = meta_model or LogisticRegression()
+            meta.fit(meta_preds, meta_y)
+        meta_preds_X = np.array([m.predict(X) for m in models]).T
+        ensemble_pred = np.array(meta.predict(meta_preds_X))
 
-    return {
+    else:
+        raise ValueError(f"Unknown ensemble method: {method}. "
+                         "Use 'vote', 'average', 'weighted', or 'stack'.")
+
+    result = {
         'predictions': ensemble_pred,
         'individual_predictions': all_preds,
         'method': method
     }
+
+    if method == "weighted":
+        result['weights'] = (weights.reshape(-1).tolist()
+                             if weights is not None else None)
+    elif method == "stack":
+        result['meta_model'] = meta if 'meta' in locals() else (stack_model or meta_model)
+
+    return result
 
 def cross_validate(
     X: Any,
