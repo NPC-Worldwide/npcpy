@@ -68,6 +68,42 @@ def test_overlapping_extractions_add_a_file_once(store, monkeypatch):
     assert statements == ["Existing memory", "Billing uses Paddle"]
 
 
+@pytest.mark.parametrize("absolute", [False, True])
+def test_extraction_keeps_custom_stores_and_scan_history_separate(tmp_path, monkeypatch, absolute):
+    child = tmp_path / "child"
+    child.mkdir()
+    for folder in (tmp_path, child):
+        (folder / "notes.txt").write_text(NOTES, encoding="utf-8")
+
+    monkeypatch.setattr(knowledge_store, "get_facts", lambda text, **kw: [{"statement": text}])
+    default = KnowledgeStore(str(tmp_path))
+    assert default.extract_from_directory()["new_memories"] == 2
+
+    filename = str(tmp_path / "project.yaml") if absolute else "project.yaml"
+    custom = KnowledgeStore(str(tmp_path), filename=filename)
+    assert custom.extract_from_directory()["new_memories"] == 2
+    assert custom.extract_from_directory()["files_skipped"] == 2
+    for folder in (tmp_path, child):
+        data = KnowledgeStore(str(folder), filename="project.yaml").load()
+        assert list(data["scanned_files"]) == ["notes.txt"]
+        assert [m["source_id"] for m in data["memories"]] == ["notes.txt"]
+        assert len(KnowledgeStore(str(folder)).get_memories()) == 1
+
+
+def test_evolve_uses_the_configured_store_for_new_facts(tmp_path, monkeypatch):
+    (tmp_path / "notes.txt").write_text(NOTES, encoding="utf-8")
+    store = KnowledgeStore(str(tmp_path), filename="project.yaml")
+
+    def fake_evolve(existing_kg, new_facts, **kwargs):
+        assert [f["statement"] for f in new_facts] == ["Billing uses Paddle"]
+        return existing_kg, {}
+
+    monkeypatch.setattr(knowledge_store, "get_facts", lambda text, **kw: [{"statement": "Billing uses Paddle"}])
+    monkeypatch.setattr(knowledge_graph, "kg_evolve_incremental", fake_evolve)
+    assert store.evolve()["status"] == "success"
+    assert not (tmp_path / ".knowledge.yaml").exists()
+
+
 @pytest.mark.parametrize("full_rebuild", [False, True])
 def test_evolve_keeps_changes_made_during_the_model_call(store, monkeypatch, full_rebuild):
     store.add_concept("Old concept")

@@ -321,9 +321,9 @@ class KnowledgeStore:
     ) -> Dict[str, Any]:
         """Walk this store's directory, extract text from files, create memories.
 
-        A ``.knowledge.yaml`` is created/updated in EACH directory that contains
-        analyzed files.  Per-file state is tracked per-store so unchanged files are
-        skipped.  Files whose content hasn't meaningfully changed are marked as
+        Each directory containing analyzed files gets a store with the configured
+        filename (default ``.knowledge.yaml``). Per-store scan history lets us skip
+        unchanged files. Files whose content hasn't meaningfully changed are marked as
         noise and skipped until they change again.
 
         Facts are extracted via LLM on each file as it is processed.
@@ -367,6 +367,7 @@ class KnowledgeStore:
             stores_touched: set = set()
 
             max_bytes = max_file_size_mb * 1024 * 1024
+            store_name = os.path.basename(self.file_path)
             for root, dirs, files in os.walk(self.directory):
                 dirs[:] = [
                     d for d in dirs
@@ -377,7 +378,7 @@ class KnowledgeStore:
                 ]
 
                 for fname in files:
-                    if fname.startswith(".") or fname == self.filename:
+                    if fname.startswith(".") or fname == store_name:
                         continue
                     ext = os.path.splitext(fname)[1].lower()
                     if ext not in include_extensions:
@@ -405,7 +406,7 @@ class KnowledgeStore:
                     mtime = stat.st_mtime
                     fhash = self._file_hash(fpath)
 
-                    sub_store = KnowledgeStore(root)
+                    sub_store = self if root == self.directory else KnowledgeStore(root, filename=store_name)
                     store_rel_path = os.path.relpath(fpath, root)
 
                     prev = sub_store.load()["scanned_files"].get(store_rel_path, {})
