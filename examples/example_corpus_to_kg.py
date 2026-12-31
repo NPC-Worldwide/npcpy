@@ -90,7 +90,7 @@ if __name__ == "__main__":
     print(f"Collected {len(corpus)} chunks from {len(base_paths)} files.")
 
     # Configure your model/provider. Defaults assume an Ollama Qwen model; adjust as needed.
-    MODEL = "qwen3:0.6b"
+    MODEL = "qwen4:latest"
     PROVIDER = "ollama"
 
     print("\n--- Building initial knowledge graph ---")

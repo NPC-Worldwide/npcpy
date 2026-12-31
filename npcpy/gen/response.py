@@ -4,8 +4,15 @@ from npcpy.data.image import compress_image
 from npcpy.npc_sysenv import (
     get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS,
     INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL, HOPSCOTCH_DEFAULT_MODEL,
+    HARYAI_DEFAULT_MODEL,
     resolve_kunavo_settings, resolve_bf16_settings,
+    resolve_flatkey_settings,
     resolve_opendesign_settings, resolve_scrokroad_settings,
+    resolve_anubis_router_settings,
+    resolve_droprouter_settings,
+    resolve_sidehop_settings,
+    resolve_xindu_settings,
+    resolve_voight_settings,
 )
 import base64
 import json
@@ -98,6 +105,9 @@ def sanitize_messages(messages: list) -> list:
                 if text_content:
                     cleaned.append({'role': 'assistant', 'content': text_content})
                 i = j
+        elif msg.get('role') == 'assistant' and not msg.get('tool_calls') and not msg.get('content'):
+            i += 1
+            continue
         elif msg.get('role') == 'tool':
             content = msg.get('content', '')
             name = msg.get('name', 'tool')
@@ -124,10 +134,16 @@ def sanitize_messages(messages: list) -> list:
         else:
             merged.append(msg)
 
-    while merged and merged[-1].get('role') == 'assistant' and not merged[-1].get('tool_calls'):
-        merged.pop()
+    final_messages = []
+    for msg in merged:
+        if msg.get('role') == 'assistant' and not msg.get('tool_calls') and not msg.get('content'):
+            continue
+        final_messages.append(msg)
 
-    return merged
+    while final_messages and final_messages[-1].get('role') == 'assistant' and not final_messages[-1].get('tool_calls'):
+        final_messages.pop()
+
+    return final_messages
 
 
 def _extract_raw_sse_usage(line):
@@ -519,8 +535,17 @@ def get_ollama_response(
 
     options = {}
 
-    num_ctx = int(os.environ.get("OLLAMA_NUM_CTX", 0)) or kwargs.pop("num_ctx", 32768)
-    options["num_ctx"] = num_ctx
+    kw_num_ctx = kwargs.pop("num_ctx", None)
+    env_num_ctx = 0
+    env_ctx = os.environ.get("OLLAMA_NUM_CTX")
+    if env_ctx:
+        try:
+            env_val = int(env_ctx)
+            if env_val > 0:
+                env_num_ctx = env_val
+        except ValueError:
+            pass
+    options["num_ctx"] = kw_num_ctx or env_num_ctx or 32768
 
     image_paths = []
     if images:
@@ -1322,7 +1347,7 @@ def get_llamacpp_response(
         return {
             "response": "",
             "messages": messages or [],
-            "error": "llama-cpp-python not installed. Install with: pip install llama-cpp-python"
+            "error": "llama-cpp-python not installed. Install with: pip install llama-cpp-python (or run llama-server and pass api_url / use provider='llamacpp-server')."
         }
 
     result = {
@@ -2657,6 +2682,8 @@ def get_litellm_response(
         model = _provider_default_models.get(provider, model)
     if not model and provider == "hopscotch":
         model = HOPSCOTCH_DEFAULT_MODEL
+    if not model and provider == "haryai":
+        model = HARYAI_DEFAULT_MODEL
     if provider == "kunavo":
         model, api_url, api_key = resolve_kunavo_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
@@ -2667,15 +2694,44 @@ def get_litellm_response(
         if not api_key or not api_key.strip():
             raise ValueError("bf16.ai requires BF16_API_KEY or an explicit api_key.")
         provider = "openai"
+    if provider == "flatkey":
+        model, api_url, api_key = resolve_flatkey_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Flatkey requires FLATKEY_API_KEY or an explicit api_key.")
+        provider = "openai"
     if provider == "opendesign":
         model, api_url, api_key = resolve_opendesign_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("OpenDesign Router requires OPENDESIGN_API_KEY or an explicit api_key.")
         provider = "openai"
+    if provider == "droprouter":
+        model, api_url, api_key = resolve_droprouter_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("DropRouter requires DROPROUTER_API_KEY or an explicit api_key.")
+        provider = "openai"
     if provider == "scrokroad":
         model, api_url, api_key = resolve_scrokroad_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("Scrokroad requires SCROKROAD_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "anubisrouter":
+        model, api_url, api_key = resolve_anubis_router_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Anubis Router requires ANUBIS_ROUTER_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "sidehop":
+        model, api_url, api_key = resolve_sidehop_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Sidehop requires SIDEHOP_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "xindu":
+        model, api_url, api_key = resolve_xindu_settings(model, api_url, api_key)
+        if not api_key:
+            raise ValueError("Xindu requires XINDU_API_KEY or an explicit api_key.")
+    if provider == "voight":
+        model, api_url, api_key = resolve_voight_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Voight requires VOIGHT_API_KEY or an explicit api_key.")
         provider = "openai"
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")
@@ -2748,22 +2804,44 @@ def get_litellm_response(
             auto_process_tool_calls=auto_process_tool_calls,
             **kwargs
         )
+    elif provider in ('llamacpp-server', 'llama-cpp-server', 'llamacpp_server'):
+        api_url = api_url or "http://127.0.0.1:9931/v1"
+        provider = "openai"
+        api_key = api_key or "llamacpp"
+        if 'timeout' not in kwargs:
+            kwargs['timeout'] = 300
     elif provider == 'llamacpp':
-        return get_llamacpp_response(
-            prompt,
-            model,
-            images=images,
-            tools=tools,
-            tool_choice=tool_choice,
-            tool_map=tool_map,
-            think=think,
-            format=format,
-            messages=messages,
-            stream=stream,
-            attachments=attachments,
-            auto_process_tool_calls=auto_process_tool_calls,
-            **kwargs
-        )
+        has_llama_cpp = False
+        try:
+            import llama_cpp
+            has_llama_cpp = True
+        except ImportError:
+            pass
+
+        is_local_file = model and os.path.exists(str(model))
+
+        if not api_url and has_llama_cpp and is_local_file:
+            return get_llamacpp_response(
+                prompt,
+                model,
+                images=images,
+                tools=tools,
+                tool_choice=tool_choice,
+                tool_map=tool_map,
+                think=think,
+                format=format,
+                messages=messages,
+                stream=stream,
+                attachments=attachments,
+                auto_process_tool_calls=auto_process_tool_calls,
+                **kwargs
+            )
+        else:
+            api_url = api_url or "http://127.0.0.1:9931/v1"
+            provider = "openai"
+            api_key = api_key or "llamacpp"
+            if 'timeout' not in kwargs:
+                kwargs['timeout'] = 300
     elif provider == 'airllm':
         return get_airllm_response(
             prompt=prompt,
@@ -2794,12 +2872,7 @@ def get_litellm_response(
         api_key = api_key or "lm-studio"
         if 'timeout' not in kwargs:
             kwargs['timeout'] = 300
-    elif provider == 'llamacpp-server':
-        api_url = api_url or "http://127.0.0.1:8080/v1"
-        provider = "openai"
-        api_key = api_key or "llamacpp"
-        if 'timeout' not in kwargs:
-            kwargs['timeout'] = 300
+
     elif provider == 'omlx':
         api_url = api_url or "http://127.0.0.1:8000/v1"
         provider = "openai"
@@ -2961,6 +3034,12 @@ def get_litellm_response(
         if not api_key:
             raise ValueError("Hopscotch requires HOPSCOTCH_API_KEY or an explicit api_key.")
         provider = "openai"
+    elif provider == 'haryai':
+        api_url = api_url or os.environ.get("HARYAI_API_URL") or "https://api.haryai.com/v1"
+        api_key = api_key or os.environ.get("HARYAI_API_KEY")
+        if not api_key:
+            raise ValueError("HaryAI requires HARYAI_API_KEY or an explicit api_key.")
+        provider = "openai"
 
     if attachments:
         for attachment in attachments:
@@ -3112,7 +3191,7 @@ def get_litellm_response(
         api_params["model"] = model
         api_params["custom_llm_provider"] = "openai"
     elif "api_base" in api_params and normalized_provider == "openai":
-        api_params["model"] = f"openai/{model}"
+        api_params["model"] = model if str(model).startswith("openai/") else f"openai/{model}"
     elif "/" not in model or model.startswith("/"):
         api_params["model"] = f"{normalized_provider}/{model}"
     elif not normalized_model.startswith(normalized_provider + "/"):
@@ -3278,7 +3357,10 @@ def get_litellm_response(
             result["response"] = _usage_aware_stream()
             return result
         else:
-            
+            if not getattr(resp, 'choices', None):
+                result["response"] = "No response from model"
+                return result
+
             llm_response = _extract_message_content(resp.choices[0].message)
             result["response"] = llm_response
             assistant_msg = {"role": "assistant", "content": llm_response}

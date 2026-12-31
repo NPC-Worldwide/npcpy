@@ -233,8 +233,8 @@ def fit_model(
                 future = executor.submit(_fit_single, model_instance, X, y, sample_idx)
                 futures[future] = (combo, sample_idx)
 
-            for future in as_completed(futures):
-                combo, sample_idx = futures[future]
+            # in the order of the tasks, not the one in which the fits end
+            for future, (combo, sample_idx) in futures.items():
                 try:
                     result = future.result()
                     result['params'] = combo

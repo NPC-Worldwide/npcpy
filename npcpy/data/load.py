@@ -27,19 +27,27 @@ try:
 except ImportError:
     BeautifulSoup = None
 
+def _read_text(file_path):
+    try:
+        with open(file_path, "r", encoding="utf-8") as f:
+            return f.read()
+    except UnicodeDecodeError:
+        with open(file_path, "r", encoding="latin-1") as f:
+            return f.read()
+
+
 def load_csv(file_path):
-    df = pd.read_csv(file_path)
+    try:
+        df = pd.read_csv(file_path)
+    except UnicodeDecodeError:
+        df = pd.read_csv(file_path, encoding="latin-1")
     return df
 
 def load_json(file_path):
-    with open(file_path, "r", encoding='utf-8') as f:
-        data = json.load(f)
-    return data
+    return json.loads(_read_text(file_path))
 
 def load_txt(file_path):
-    with open(file_path, "r", encoding='utf-8') as f:
-        text = f.read()
-    return text
+    return _read_text(file_path)
 
 def load_excel(file_path):
     df = pd.read_excel(file_path)
@@ -77,13 +85,20 @@ def load_docx(file_path):
             parts.extend("\t".join(cell.text for cell in row.cells) for row in table.rows)
     return "\n".join(parts)
 
+def _ungrouped_shapes(shapes):
+    for shape in shapes:
+        if hasattr(shape, "shapes"):
+            yield from _ungrouped_shapes(shape.shapes)
+        else:
+            yield shape
+
 def load_pptx(file_path):
     if Presentation is None:
         raise ImportError("Please install python-pptx to load .pptx files.")
     prs = Presentation(file_path)
     full_text = ""
     for slide in prs.slides:
-        for shape in slide.shapes:
+        for shape in _ungrouped_shapes(slide.shapes):
             if shape.has_table:
                 for row in shape.table.rows:
                     full_text += "\t".join(cell.text for cell in row.cells) + "\n"
@@ -94,8 +109,7 @@ def load_pptx(file_path):
 def load_html(file_path):
     if BeautifulSoup is None:
         raise ImportError("Please install beautifulsoup4 to load .html files.")
-    with open(file_path, 'r', encoding='utf-8') as f:
-        soup = BeautifulSoup(f, 'html.parser')
+    soup = BeautifulSoup(_read_text(file_path), 'html.parser')
     return soup.get_text(separator='\n', strip=True)
 
 extension_map = {

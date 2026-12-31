@@ -899,18 +899,6 @@ def test_search_web_exa_requests_num_results(monkeypatch):
     assert client.search_and_contents.call_args.kwargs["num_results"] == 20
 
 
-def test_execute_search_command_default_provider():
-    """execute_search_command works with the default provider (mocked)"""
-    from unittest.mock import patch
-    from npcpy.memory.search import execute_search_command
-
-    hits = [{"title": "Python", "link": "https://www.python.org/", "content": "The official home of Python."}]
-    with patch("npcpy.data.web.search_startpage", return_value=hits):
-        out = execute_search_command("python", messages=None)
-
-    assert "Citation Links: https://www.python.org/" in out["output"]
-
-
 def test_webrouter_extract(monkeypatch):
     """Test WebRouter keyless page extraction and result mapping (mocked)"""
     from types import SimpleNamespace

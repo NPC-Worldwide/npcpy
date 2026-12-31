@@ -556,7 +556,7 @@ def generate_image(
     Args:
         prompt (str): The prompt for generating/editing the image.
         model (str): The model to use.
-        provider (str): The provider to use ('openai', 'diffusers', 'gemini', 'ollama', 'pixelrouter').
+        provider (str): The provider to use ('openai', 'diffusers', 'gemini', 'ollama', 'pixelrouter', 'haryai').
         height (int): The height of the output image. None lets the provider pick.
         width (int): The width of the output image. None lets the provider pick.
         n_images (int): Number of images to generate.
@@ -581,6 +581,15 @@ def generate_image(
             model = "gemini-3.1-flash-image"
         elif provider == "ollama":
             model = "x/z-image-turbo"
+        elif provider == "haryai":
+            model = "gpt-image-2.6-flare"
+
+    if provider == "haryai":
+        api_url = api_url or os.environ.get("HARYAI_API_URL") or "https://api.haryai.com/v1"
+        api_key = api_key or os.environ.get("HARYAI_API_KEY")
+        if not api_key:
+            raise ValueError("HaryAI requires HARYAI_API_KEY or an explicit api_key.")
+        provider = "openai"
     
     all_generated_pil_images = []
 

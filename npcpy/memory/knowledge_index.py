@@ -23,7 +23,9 @@ _lock = threading.Lock()
 
 
 def _ensure_index_db(db_path: str):
-    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    parent = os.path.dirname(db_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS knowledge_files (

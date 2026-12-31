@@ -17,6 +17,7 @@ Each function has a matching CLI wrapper registered in setup.py console_scripts:
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -26,7 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
 
-from npcpy.npc_compiler import load_yaml_file
+from npcpy.npc_compiler import agent_tool_names, load_yaml_file
 
 def _read(path: str) -> str:
     with open(path, 'r', encoding='utf-8') as f:
@@ -158,7 +159,16 @@ def jinx_to_skill(jinx_path: str, out_dir: str) -> str:
 
 _SECTION_RE = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 _STEP_LINK_RE = re.compile(r"-\s+`([^`]+)`\s*→\s*\[`([^`]+)`\]\(\./([^)]+)\)")
-_INPUT_LINE_RE = re.compile(r"^-\s+`([^`]+)`(?:\s*\(default:\s*`([^`]+)`\))?", re.MULTILINE)
+_INPUT_LINE_RE = re.compile(r"^-\s+`([^`]+)`(?:\s*\(default:\s*`(.*)`\))?", re.MULTILINE)
+
+def _parse_default(text: Optional[str]) -> Any:
+    """Read back a default that jinx_to_skill wrote with repr()."""
+    try:
+        value = ast.literal_eval(text or "''")
+        yaml.safe_dump(value)  # a handwritten `...` parses, but has no YAML form
+        return value
+    except (ValueError, SyntaxError, yaml.YAMLError):
+        return text.strip("'\"")
 
 def _split_sections(body: str) -> Dict[str, str]:
     """Split markdown body into {heading: section_content} keyed by ## headings."""
@@ -193,11 +203,10 @@ def skill_to_jinx(skill_path: str, out_dir: str) -> str:
 
     sections = _split_sections(body)
     inputs_block = sections.get('Inputs', '')
-    inputs: List[Dict[str, str]] = []
+    inputs: List[Dict[str, Any]] = []
     for match in _INPUT_LINE_RE.finditer(inputs_block):
         key = match.group(1).split()[0]
-        default = (match.group(2) or '').strip("'\"")
-        inputs.append({key: default})
+        inputs.append({key: _parse_default(match.group(2))})
 
     step_entries: List[Tuple[str, str, str]] = list(_STEP_LINK_RE.findall(body))
     if not step_entries:
@@ -317,12 +326,9 @@ def agents_to_npc(
         unknown: List[str] = []
         known_jinxes = set(translate_team.jinxes_dict.keys())
         for _name, fm, _body in agents:
-            spec = fm.get('jinxes', fm.get('tools'))
-            if isinstance(spec, list):
-                for raw in spec:
-                    t = str(raw)
-                    if t and t not in known_jinxes and t not in unknown:
-                        unknown.append(t)
+            for t in agent_tool_names(fm) or []:
+                if t not in known_jinxes and t not in unknown:
+                    unknown.append(t)
         if unknown:
             try:
                 result = translate_jinx.execute(
@@ -353,17 +359,9 @@ def agents_to_npc(
             npc_data['model'] = fm['model']
         if fm.get('provider'):
             npc_data['provider'] = fm['provider']
-        spec = fm.get('jinxes', fm.get('tools'))
-        if isinstance(spec, list):
-            resolved: List[str] = []
-            for raw in spec:
-                t = str(raw).strip()
-                if not t:
-                    continue
-                mapped = tool_mapping.get(t, t)
-                resolved.append(mapped)
-            if resolved:
-                npc_data['jinxes'] = resolved
+        names = agent_tool_names(fm)
+        if names:
+            npc_data['jinxes'] = [tool_mapping.get(t, t) for t in names]
 
         out_path = os.path.join(out_dir, name + '.npc')
         _write(out_path, yaml.safe_dump(npc_data, sort_keys=False, default_flow_style=False))

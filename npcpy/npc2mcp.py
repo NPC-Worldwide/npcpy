@@ -125,7 +125,7 @@ def build_project(team_path: str, output_dir: str) -> None:
     npc_tools = {}
     for name, npc in team.npcs.items():
         npc_directives[name] = npc.primary_directive or ""
-        npc_tools[name] = sorted(npc.jinxes_dict.keys())
+        npc_tools[name] = sorted(_sanitize(k) for k in npc.jinxes_dict.keys())
 
     prompt_funcs = [
         _build_prompt_function(name, npc_directives[name], npc_tools[name])

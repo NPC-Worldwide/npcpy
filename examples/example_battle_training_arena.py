@@ -13,7 +13,7 @@ Usage:
     python examples/example_battle_training_arena.py --live
 
     # Run with an npcpy NPC agent (requires a configured model/provider, e.g. ollama)
-    python examples/example_battle_training_arena.py --live --run-npc --model llama3.2 --provider ollama
+    python examples/example_battle_training_arena.py --live --run-npc --model muse-glimmer --provider ollama
 """
 from __future__ import annotations
 
@@ -189,7 +189,7 @@ def get_arena_rules(url: str = DEFAULT_MCP_URL) -> str:
     return client.call_tool("get_rules", {})
 
 
-def create_arena_npc(model: str = "llama3.2", provider: str = "ollama"):
+def create_arena_npc(model: str = "muse-glimmer", provider: str = "ollama"):
     """Instantiate an npcpy NPC equipped with battle.training scouting tools."""
     from npcpy.npc_compiler import NPC
 
@@ -222,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--offline", action="store_true", help="Run offline deterministic demo")
     parser.add_argument("--live", action="store_true", help="Query live battle.training MCP server")
     parser.add_argument("--run-npc", action="store_true", help="Run npcpy NPC prompt with tools")
-    parser.add_argument("--model", default="llama3.2", help="Model name for --run-npc")
+    parser.add_argument("--model", default="muse-glimmer", help="Model name for --run-npc")
     parser.add_argument("--provider", default="ollama", help="Provider name for --run-npc")
     args = parser.parse_args(argv)
 

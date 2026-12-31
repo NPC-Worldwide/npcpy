@@ -75,7 +75,8 @@ def clean_messages_for_llm(messages: List[dict]) -> List[dict]:
     """Remove orphaned tool_calls and tool results from message history.
 
     Tool call messages without matching tool results (and vice versa) cause
-    API errors with OpenAI-compatible providers.  This function strips them.
+    API errors with OpenAI-compatible providers.  This function strips them, and
+    the assistant messages that are empty without them.
     """
     if messages is None:
         return []
@@ -109,6 +110,12 @@ def clean_messages_for_llm(messages: List[dict]) -> List[dict]:
                     clean_msg['tool_calls'] = valid_tcs
                 else:
                     clean_msg.pop('tool_calls', None)
+                    # Only its tool calls had anything to say, and providers
+                    # reject an assistant message without content.
+                    if not clean_msg.get('content'):
+                        continue
+            elif not clean_msg.get('content'):
+                continue
             cleaned.append(clean_msg)
             continue
         cleaned.append(msg)
@@ -182,12 +189,11 @@ def parse_stream_chunk(response_chunk, model: str = "", provider: str = "") -> T
                         })
         return content, reasoning, tool_call_deltas
 
-    if provider == 'llamacpp':
-        if isinstance(response_chunk, dict) and response_chunk.get('choices'):
-            delta = response_chunk['choices'][0].get('delta', {})
-            content = delta.get('content', '') or ''
-            reasoning = delta.get('reasoning_content', '') or ''
-            tool_call_deltas = delta.get('tool_calls') or []
+    if provider == 'llamacpp' and isinstance(response_chunk, dict) and response_chunk.get('choices'):
+        delta = response_chunk['choices'][0].get('delta', {})
+        content = delta.get('content', '') or ''
+        reasoning = delta.get('reasoning_content', '') or ''
+        tool_call_deltas = delta.get('tool_calls') or []
         return content, reasoning, tool_call_deltas
 
     if hasattr(response_chunk, 'choices') and response_chunk.choices:
@@ -319,6 +325,9 @@ def mcp_content_text(blocks) -> str:
         else "[{} content]".format(getattr(block, 'type', 'non-text'))
         for block in blocks
     )
+
+
+INVALID_TOOL_ARGUMENTS = "Tool '{}' was not run: its arguments are not valid JSON."
 
 
 def execute_tool(tool_name: str, tool_args: dict, tool_id: str,
@@ -482,7 +491,7 @@ def create_chat_stream(config: StreamConfig,
                 **thinking_kwargs,
             )
     except Exception as e:
-        yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
+        yield StreamEvent('tool_error', {'name': 'LLM Provider', 'id': 'chat_stream', 'error': "LLM call failed: {}".format(str(e))})
         return
 
     usage = response.get('usage', {}) if isinstance(response, dict) else {}
@@ -588,7 +597,7 @@ def create_chat_stream(config: StreamConfig,
     except Exception as e:
         print("Error during chat stream: {}".format(e))
         traceback.print_exc()
-        yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
+        yield StreamEvent('tool_error', {'name': 'LLM Provider', 'id': 'chat_stream', 'error': "LLM call failed: {}".format(str(e))})
 
     usage_event = _make_usage_event()
     if usage_event is not None:
@@ -657,7 +666,7 @@ def create_tool_agent_stream(config: StreamConfig,
                 **thinking_kwargs,
             )
         except Exception as e:
-            yield StreamEvent('tool_error', {'error': "LLM call failed: {}".format(str(e))})
+            yield StreamEvent('tool_error', {'name': 'LLM Provider', 'id': 'chat_stream', 'error': "LLM call failed: {}".format(str(e))})
             break
 
         stream_iter = llm_response.get('response', llm_response) if isinstance(llm_response, dict) else llm_response
@@ -710,7 +719,11 @@ def create_tool_agent_stream(config: StreamConfig,
                     if out:
                         iter_output_tokens = out
                 prompt_eval = getattr(chunk, 'prompt_eval_count', None)
+                if prompt_eval is None and isinstance(chunk, dict):
+                    prompt_eval = chunk.get('prompt_eval_count')
                 eval_count = getattr(chunk, 'eval_count', None)
+                if eval_count is None and isinstance(chunk, dict):
+                    eval_count = chunk.get('eval_count')
                 if prompt_eval:
                     iter_input_tokens = prompt_eval
                 if eval_count:
@@ -777,7 +790,17 @@ def create_tool_agent_stream(config: StreamConfig,
                 try:
                     tool_args = json.loads(tool_args) if tool_args.strip() else {}
                 except json.JSONDecodeError:
-                    tool_args = {}
+                    # The call was cut or malformed: running it without arguments
+                    # could act on the tool's defaults.
+                    error = INVALID_TOOL_ARGUMENTS.format(tool_name)
+                    yield StreamEvent('tool_error', {'name': tool_name, 'id': tool_id, 'error': error})
+                    messages.append({
+                        'role': 'tool',
+                        'tool_call_id': tool_id,
+                        'name': tool_name,
+                        'content': error,
+                    })
+                    continue
 
             yield StreamEvent('tool_start', {'name': tool_name, 'id': tool_id, 'args': tool_args})
 

@@ -718,8 +718,13 @@ class LazyResult:
         return self.reduce('consensus', axis=axis, model=model)
 
     def variance(self) -> 'LazyResult':
-        """Compute variance/disagreement across models"""
-        return self.map(_compute_response_variance)
+        """
+        Measure how much the models disagree on each prompt.
+
+        Returns one number per prompt: 0 when all models use the same words,
+        1 when they have no word in common.
+        """
+        return self.reduce(_compute_response_variance, axis=0)
 
     def argmax(self, scores: List[float]) -> 'LazyResult':
         """Select responses corresponding to max scores"""
@@ -1270,18 +1275,9 @@ def _apply_along_axis(fn: Callable, axis: int, data: np.ndarray) -> np.ndarray:
         return np.array(reduced.tolist())
     return reduced
 
-def _compute_response_variance(responses: List[str]) -> float:
-    """Compute semantic variance across responses"""
-    if not responses:
-        return 0.0
-
-    lengths = [len(r) for r in responses]
-    all_words = set()
-    word_sets = []
-    for r in responses:
-        words = set(str(r).lower().split())
-        word_sets.append(words)
-        all_words.update(words)
+def _compute_response_variance(responses: Sequence[Any]) -> float:
+    """Compute variance across responses from the words they have in common"""
+    word_sets = [set(str(r).lower().split()) for r in responses]
 
     if len(word_sets) < 2:
         return 0.0

@@ -85,7 +85,7 @@ def capture_screenshot(path: str = None, full=False) -> Dict[str, Any]:
             return None
     elif system == "Windows":
         try:
-            import win32gui, win32ui, win32con
+            import win32api, win32gui, win32ui, win32con
             hdesktop = win32gui.GetDesktopWindow()
             desktop_dc = win32gui.GetWindowDC(hdesktop)
             img_dc = win32ui.CreateDCFromHandle(desktop_dc)
@@ -113,8 +113,12 @@ def capture_screenshot(path: str = None, full=False) -> Dict[str, Any]:
         return None
 
     if path:
-        os.makedirs(os.path.dirname(os.path.expanduser(path)), exist_ok=True)
-        img.save(path, "PNG")
+        expanded_path = os.path.expanduser(path)
+        parent = os.path.dirname(expanded_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        img.save(expanded_path, "PNG")
+        path = expanded_path
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")

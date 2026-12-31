@@ -89,7 +89,7 @@ def demo_rl():
                 "You provide detailed explanations. "
                 "Be thorough and complete."
             ),
-            model="qwen3:0.6b",
+            model="qwen4:latest",
             provider="ollama"
         ),
         NPC(
@@ -98,7 +98,7 @@ def demo_rl():
                 "You provide brief, direct answers. "
                 "Be concise and to the point."
             ),
-            model="qwen3:0.6b",
+            model="qwen4:latest",
             provider="ollama"
         ),
     ]
@@ -149,7 +149,7 @@ def demo_genetic_knowledge_graphs():
     
     kg = kg_initial(
         content=initial_content,
-        model="qwen3:0.6b",
+        model="qwen4:latest",
         provider="ollama"
     )
     
@@ -159,7 +159,7 @@ def demo_genetic_knowledge_graphs():
     def mutate_kg(kg_data):
         evolved_kg, _ = kg_sleep_process(
             kg_data,
-            model="qwen3:0.6b",
+            model="qwen4:latest",
             provider="ollama",
             operations_config=['prune', 'deepen']
         )

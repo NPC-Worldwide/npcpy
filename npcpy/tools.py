@@ -5,7 +5,7 @@ Tool utilities for automatic schema generation from Python functions.
 import inspect
 import json
 import types
-from typing import Any, Dict, List, Callable, Union, get_type_hints, get_origin, get_args
+from typing import Any, Dict, List, Literal, Callable, Union, get_type_hints, get_origin, get_args
 
 from docstring_parser import parse as parse_docstring
 
@@ -21,6 +21,14 @@ def python_type_to_json_schema(py_type: type) -> Dict[str, Any]:
             return python_type_to_json_schema(non_none_type)
         
         return python_type_to_json_schema(args[0])
+    
+    
+    if get_origin(py_type) is Literal:
+        choices = list(get_args(py_type))
+        choice_types = {type(choice) for choice in choices}
+        # values of different types have no single "type"
+        schema = python_type_to_json_schema(choice_types.pop()) if len(choice_types) == 1 else {}
+        return {**schema, "enum": choices}
     
     
     if get_origin(py_type) is list:

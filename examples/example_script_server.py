@@ -18,7 +18,7 @@ def create_simple_team():
     coordinator_config = {
         "name": "coordinator",
         "primary_directive": "You coordinate tasks and delegate work to team members when needed. Handle general questions yourself.",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     
@@ -26,7 +26,7 @@ def create_simple_team():
     developer_config = {
         "name": "developer",
         "primary_directive": "You are a software developer. Handle all coding and technical tasks directly.",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     
@@ -34,7 +34,7 @@ def create_simple_team():
     writer_config = {
         "name": "writer",
         "primary_directive": "You are a technical writer. Handle all documentation and content creation directly.",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     
@@ -48,7 +48,7 @@ def create_simple_team():
     team_context = {
         "forenpc": "coordinator",
         "team_name": "Simple Team",
-        "model": "llama3.2",
+        "model": "muse-glimmer",
         "provider": "ollama"
     }
     

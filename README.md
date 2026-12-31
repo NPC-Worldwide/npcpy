@@ -1161,6 +1161,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>Anubis Router</summary>
+
+Set `ANUBIS_ROUTER_API_KEY` and select `provider="anubisrouter"` for chat completions via [Anubis Router](https://anubisrouter.com), an OpenAI-compatible gateway for Claude, GPT, Gemini, Grok, DeepSeek and other models, including uncensored open-weight variants. The default model is `deepseek/deepseek-v4.1-flash`; other IDs from the model list (`GET https://api.anubisrouter.com/v1/models` with your key) include `anthropic/claude-sonnet-5.5`, `openai/gpt-6.2-sol` and `qwen/qwen4-35b-abliterated`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="anubisrouter", model="deepseek/deepseek-v4.1-flash")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.anubisrouter.com/v1`; set `ANUBIS_ROUTER_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. See the [docs](https://anubisrouter.com/docs) and [models page](https://anubisrouter.com/models).
+
+</details>
 <details><summary>API Route</summary>
 
 Set `API_ROUTE_API_KEY` and use `provider="api-route"` with an exact model ID from your account's authenticated `GET /v1/models` response, for example `gpt-6.1-sol`. [API Route](https://api-route.com) uses the OpenAI-compatible Base URL `https://global.api-route.com/v1`; set `API_ROUTE_API_URL` to override it. The alias `api_route` is also accepted. Explicit `api_url` and `api_key` arguments take precedence.
@@ -1237,6 +1251,51 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>DropRouter</summary>
+
+Set `DROPROUTER_API_KEY` and use `provider="droprouter"` for chat completions via [DropRouter](https://droprouter.com), a prepaid API for models from several labs on one key. The default model is `deepseek-v4.1-flash`; pass any other chat model ID from the public model list (`GET https://droprouter.com/v1/models`, no key needed), for example `glm-5.4`. DropRouter passes each request to a third-party supplier that runs the model.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="droprouter", model="deepseek-v4.1-flash")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://droprouter.com/v1`; set `DROPROUTER_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Per-model prices are on the [models page](https://droprouter.com/models). See the [docs](https://droprouter.com/docs).
+
+</details>
+<details><summary>Flatkey</summary>
+
+Set `FLATKEY_API_KEY` and select `provider="flatkey"` for chat completions via [Flatkey](https://flatkey.ai/?utm_source=github&utm_medium=link&utm_campaign=own_npcpy), an AI infrastructure platform with one API key for image (Nano Banana 3, GPT Image), video (Seedance, Kling) and text models. With this provider, npcpy uses the text models. The default model is `deepseek-v4-1-flash-1214`; other plain IDs from the [models page](https://flatkey.ai/models) include `glm-5.4`, `qwen4-max` and `gemini-3.8-flash`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="flatkey", model="deepseek-v4-1-flash-1214")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://router.flatkey.ai/v1`; set `FLATKEY_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Usage is prepaid and billed per token; keys are created in the [console](https://console.flatkey.ai/keys). See the [API docs](https://docs.flatkey.ai/api-reference/overview).
+
+</details>
+<details><summary>HaryAI</summary>
+
+Set `HARYAI_API_KEY` and use `provider="haryai"` with a model ID from HaryAI's model list (`GET https://api.haryai.com/v1/models` with your key), for example `deepseek-flash` (default), `claude-sonnet-5-6` or `gpt-6.2-sol`. IDs have no vendor prefix. HaryAI is a third-party gateway. Requests go to the OpenAI-compatible Base URL `https://api.haryai.com/v1`; set `HARYAI_API_URL` to override it. Usage is prepaid; keys are created in the [dashboard](https://haryai.com/en/dashboard). See the [docs](https://haryai.com/en/docs/api).
+
+```python
+response = get_llm_response("Say hello in one short sentence.", model="deepseek-flash", provider="haryai")
+print(response["response"])
+```
+
+The same provider name and key work in `gen_image`. The default is `gpt-image-2.6-flare`; for the [other image models](https://haryai.com/en/docs/image), pass both `width` and `height`.
+
+```python
+image, = gen_image("Alpine lake at sunrise", model="gpt-image-2.6-flare", provider="haryai", width=1536, height=1024)
+image.save("lake.png")
+```
+
+</details>
 <details><summary>Hopscotch</summary>
 
 Set `HOPSCOTCH_API_KEY` and use `provider="hopscotch"` with a pinned `provider/model` ID from Hopscotch's model list (`GET https://api.hopscotchlabs.ai/v1/models` with your key), for example `z-ai/glm-5.3` (default), `moonshot-kimi/kimi-k3.1-pro` or `anthropic/claude-sonnet-5-5`. IDs keep their provider prefix; a bare ID such as `glm-5.3` is rejected. Hopscotch is an OpenAI-compatible LLM router with 500+ models at provider rate-card prices. Requests go to the OpenAI-compatible Base URL `https://api.hopscotchlabs.ai/v1`; set `HOPSCOTCH_API_URL` to override it. This provider covers chat models. Hopscotch also serves embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but npcpy does not route embeddings to it yet. See the [docs](https://docs.hopscotchlabs.ai/integrations/overview).
@@ -1289,6 +1348,20 @@ Set `LLMTR_API_KEY` and use `provider="llmtr"` with a `vendor/model` ID from LLM
 response = get_llm_response("Say hello in one short sentence.", model="qwen/qwen3.8-flash", provider="llmtr")
 print(response["response"])
 ```
+
+</details>
+<details><summary>loopling</summary>
+
+Video only. Set [`LOOPLING_API_KEY`](https://loopling.ai/developers/keys) and use `provider="loopling"` in `gen_video` with a video model ID from the [loopling API](https://loopling.ai/developers)'s public model list (`GET https://loopling.ai/v1/models`, no key needed), for example `seedance-2.6-flash` (default), `happywan` or `pixverse-v7`. Each video is billed to your loopling balance.
+
+```python
+from npcpy.llm_funcs import gen_video
+
+result = gen_video("A paper boat drifting down a rainy street", model="seedance-2.6-flash", provider="loopling")
+print(result["output"])
+```
+
+See the [video guide](https://npcpy.readthedocs.io/en/latest/guides/image-audio-video/#loopling) for resolution, length and aspect ratio.
 
 </details>
 <details><summary>MiniMax</summary>
@@ -1398,6 +1471,7 @@ response = get_llm_response("Say hello in one short sentence.", model="openai/gp
 print(response["response"])
 ```
 
+</details>
 <details><summary>Scrokroad</summary>
 
 Set `SCROKROAD_API_KEY` and select `provider="scrokroad"` for chat completions via [Scrokroad](https://scrokroad.com), an OpenAI-compatible API for open-weight models, including uncensored variants (refusal behaviour removed from the weights; use is governed by the [Acceptable Use Policy](https://scrokroad.com/acceptable-use)). The default model is `deepseek-v4.1-flash-uncensored`; other IDs from the model list (`GET https://api.scrokroad.com/v1/models` with your key) include `qwen4-35b-uncensored`, `glm-5.3-flash-uncensored` and `kimi-k3.1-pro`.
@@ -1410,6 +1484,20 @@ print(response["response"])
 ```
 
 The default OpenAI-compatible base URL is `https://api.scrokroad.com/v1`; set `SCROKROAD_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Usage is billed per token from prepaid USD credits; see the [docs](https://scrokroad.com/docs) and [models page](https://scrokroad.com/models).
+
+</details>
+<details><summary>Sidehop</summary>
+
+Set `SIDEHOP_API_KEY` and use `provider="sidehop"` for chat completions via [Sidehop](https://sidehop.com/), an OpenAI-compatible API for open and uncensored models. The default model is `glm-5.3`; other IDs from the public model list (`GET https://api.sidehop.com/v1/models`, no key needed) include `gpt-oss-20b`, `deepseek-v4.1-flash-1214` and `deepseek-v4.1-flash-1214-uncensored`.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="sidehop", model="glm-5.3")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.sidehop.com/v1`; set `SIDEHOP_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Keys are created on the [API keys page](https://sidehop.com/dashboard/settings/keys/); see the [docs](https://sidehop.com/docs/) and [models page](https://sidehop.com/models/).
 
 </details>
 <details><summary>Straitly</summary>
@@ -1444,10 +1532,14 @@ print(response["response"])
 </details>
 <details><summary>MartLLM</summary>
 
-Set `UBERLLM_API_KEY` and use `provider="uberllm"` with a `vendor/model` ID from MartLLM's public model list (`GET https://api.martllm.com/v1/models`), for example `deepseek/deepseek-v4.1-flash`, `openai/gpt-5.4-mini` or `anthropic/claude-sonnet-4.6`. Requests go to the OpenAI-compatible base URL `https://api.martllm.com/v1`; set `UBERLLM_API_URL` to override it. Usage is prepaid and billed per request (failed requests are not billed); per-model prices are on the [model list](https://martllm.com/models) and keys are created at [martllm.com/signup](https://martllm.com/signup). See the [quickstart](https://martllm.com/docs/quickstart).
+Set `UBERLLM_API_KEY` and use `provider="uberllm"` with a `vendor/model` ID from MartLLM's public model list (`GET https://api.martllm.com/v1/models`), for example `deepseek/deepseek-v4.1-flash`, `google/gemini-3.7-flash` or `deepseek/deepseek-v4-pro`. Requests go to the OpenAI-compatible base URL `https://api.martllm.com/v1`; set `UBERLLM_API_URL` to override it. Usage is prepaid and billed per request (failed requests are not billed); per-model prices are on the [model list](https://martllm.com/models) and keys are created at [martllm.com/signup](https://martllm.com/signup). See the [quickstart](https://martllm.com/docs/quickstart).
 
 ```python
 response = get_llm_response("Say hello in one short sentence.", model="deepseek/deepseek-v4.1-flash", provider="uberllm")
+print(response["response"])
+```
+
+</details>
 <details><summary>Standard Compute</summary>
 
 Set `STANDARDCOMPUTE_API_KEY` and use `provider="standardcompute"`. The model `StandardCompute` is routed: each request goes to the cheapest enabled model that can handle it, with automatic fallback. To pin a model, use any ID from the public model list (`GET https://api.stdcmpt.com/v1/models`), for example `deepseek/deepseek-v4.1-flash` or `z-ai/glm-5.3`. Requests go to the OpenAI-compatible Base URL `https://api.stdcmpt.com/v1`; set `STANDARDCOMPUTE_API_URL` to override it. Keys are created at [standardcompute.com](https://standardcompute.com/?utm_source=npcpy).
@@ -1456,6 +1548,20 @@ Set `STANDARDCOMPUTE_API_KEY` and use `provider="standardcompute"`. The model `S
 response = get_llm_response("Say hello in one short sentence.", model="StandardCompute", provider="standardcompute")
 print(response["response"])
 ```
+
+</details>
+<details><summary>Voight</summary>
+
+Set `VOIGHT_API_KEY` and select `provider="voight"` for chat completions via [Voight](https://voight.xyz), a prepaid OpenAI-compatible API for Qwen, GLM, Gemini, gpt-oss and other models.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="voight", model="qwen/qwen3.8-27b")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://gateway.voight.xyz/v1`; set `VOIGHT_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. See the [docs](https://docs.voight.xyz/gateway/quickstart) and [models page](https://voight.xyz/models).
 
 </details>
 <details><summary>WorldRouter</summary>
@@ -1480,6 +1586,21 @@ print(response["response"])
 ```
 
 To send requests somewhere else, such as a proxy, pass `api_url=` to the call, or set `api_url` in an `.npc` or team file. An `api_url` from a file is used for `gmi` only when that NPC or team's provider is `gmi`.
+
+</details>
+
+<details><summary>Xindu</summary>
+
+[Get API key](https://xindu.xyz) and set `XINDU_API_KEY`. Select `provider="xindu"` for OpenAI-compatible chat completions. The default model is `gpt-6.3-astra`.
+
+```python
+from npcpy import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="xindu")
+print(response["response"])
+```
+
+The default base URL is `https://xindu.xyz/v1`. Set `XINDU_API_URL` to override it. Explicit `api_key` and `api_url` arguments take precedence. With a key configured, `get_locally_available_models` queries `GET /v1/models` unless airplane mode is enabled.
 
 </details>
 

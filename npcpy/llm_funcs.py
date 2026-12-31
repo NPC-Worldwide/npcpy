@@ -28,16 +28,23 @@ from npcpy.npc_sysenv import (
     NODECODE_DEFAULT_MODEL,
     AIRUB_DEFAULT_MODEL,
     HOPSCOTCH_DEFAULT_MODEL,
+    HARYAI_DEFAULT_MODEL,
     resolve_kunavo_settings,
     resolve_bf16_settings,
+    resolve_flatkey_settings,
     resolve_opendesign_settings,
+    resolve_droprouter_settings,
     resolve_scrokroad_settings,
+    resolve_anubis_router_settings,
+    resolve_sidehop_settings,
+    resolve_xindu_settings,
+    resolve_voight_settings,
 )
 
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
 from npcpy.gen.decision import decision_request
 from npcpy.gen.image_gen import generate_image
-from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax
+from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax, generate_video_loopling
 
 from datetime import datetime 
 
@@ -137,6 +144,15 @@ def gen_video(
         )
         return {"output": f"Video generated at {output_path}", "messages": messages}
 
+    if provider == "loopling":
+        output_path = generate_video_loopling(
+            prompt=prompt,
+            model=model or "seedance-2.6-flash",
+            output_path=output_path,
+            api_key=api_key,
+        )
+        return {"output": f"Video generated at {output_path}", "messages": messages}
+
     if provider == "gemini":
         output_path = generate_video_veo3(
             prompt=prompt,
@@ -231,6 +247,22 @@ def resolve_model_provider(
         npc = None
     if getattr(team, "provider", None) == "bf16":
         team = None
+    if provider == "flatkey" or (provider is None and p == "flatkey"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "flatkey":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_flatkey_settings(model, api_url, api_key)
+        return m, "flatkey", a_url, a_key
+    # Switching away from Flatkey must not carry its key or URL into a different run.
+    if p == "flatkey":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "flatkey":
+        npc = None
+    if getattr(team, "provider", None) == "flatkey":
+        team = None
     if provider == "opendesign" or (provider is None and p == "opendesign"):
         # An explicit provider can differ from the NPC or team's usual provider.
         for source in (npc, team):
@@ -247,6 +279,22 @@ def resolve_model_provider(
         npc = None
     if getattr(team, "provider", None) == "opendesign":
         team = None
+    if provider == "droprouter" or (provider is None and p == "droprouter"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "droprouter":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_droprouter_settings(model, api_url, api_key)
+        return m, "droprouter", a_url, a_key
+    # Switching away from droprouter must not carry its key or URL into a different run.
+    if p == "droprouter":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "droprouter":
+        npc = None
+    if getattr(team, "provider", None) == "droprouter":
+        team = None
     if provider == "scrokroad" or (provider is None and p == "scrokroad"):
         # An explicit provider can differ from the NPC or team's usual provider.
         for source in (npc, team):
@@ -262,6 +310,70 @@ def resolve_model_provider(
     if getattr(npc, "provider", None) == "scrokroad":
         npc = None
     if getattr(team, "provider", None) == "scrokroad":
+        team = None
+    if provider == "anubisrouter" or (provider is None and p == "anubisrouter"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "anubisrouter":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_anubis_router_settings(model, api_url, api_key)
+        return m, "anubisrouter", a_url, a_key
+    # Switching away from Anubis Router must not carry its key or URL into a different run.
+    if p == "anubisrouter":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "anubisrouter":
+        npc = None
+    if getattr(team, "provider", None) == "anubisrouter":
+        team = None
+    if provider == "sidehop" or (provider is None and p == "sidehop"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "sidehop":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_sidehop_settings(model, api_url, api_key)
+        return m, "sidehop", a_url, a_key
+    # Switching away from Sidehop must not carry its key or URL into a different run.
+    if p == "sidehop":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "sidehop":
+        npc = None
+    if getattr(team, "provider", None) == "sidehop":
+        team = None
+    if provider == "xindu" or (provider is None and p == "xindu"):
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "xindu":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                if api_key is None:
+                    api_key = getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_xindu_settings(model, api_url, api_key)
+        return m, "xindu", a_url, a_key
+    # Keep saved Xindu credentials out of runs that select another provider.
+    if p == "xindu":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "xindu":
+        npc = None
+    if getattr(team, "provider", None) == "xindu":
+        team =None
+    if provider == "voight" or (provider is None and p == "voight"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "voight":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_voight_settings(model, api_url, api_key)
+        return m, "voight", a_url, a_key
+    # Switching away from Voight must not carry its key or URL into a different run.
+    if p == "voight":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "voight":
+        npc = None
+    if getattr(team, "provider", None) == "voight":
         team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
         if p != "gmi" or getattr(npc, 'provider', None) == "gmi":
@@ -382,6 +494,11 @@ def resolve_model_provider(
             m = HOPSCOTCH_DEFAULT_MODEL
         a_url = a_url or os.environ.get("HOPSCOTCH_API_URL") or "https://api.hopscotchlabs.ai/v1"
         a_key = a_key or os.environ.get("HOPSCOTCH_API_KEY")
+    if p == "haryai":
+        if m is None:
+            m = HARYAI_DEFAULT_MODEL
+        a_url = a_url or os.environ.get("HARYAI_API_URL") or "https://api.haryai.com/v1"
+        a_key = a_key or os.environ.get("HARYAI_API_KEY")
     return m, p, a_url, a_key
 
 

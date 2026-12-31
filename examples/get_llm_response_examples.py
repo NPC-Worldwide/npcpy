@@ -2,7 +2,7 @@ from npcpy.llm_funcs import get_llm_response
 
 response = get_llm_response(
     prompt="What is machine learning?",
-    model="llama3.2",
+    model="muse-glimmer",
     provider="ollama"
 )
 

@@ -12,7 +12,7 @@ def test_multi_expertise_task():
         name="coordinator",
         primary_directive="""You coordinate projects but are not a technical expert. 
         Pass technical analysis tasks to the analyst and content creation to the writer.""",
-        model="llama3.2",
+        model="muse-glimmer",
         provider="ollama"
     )
     
@@ -20,7 +20,7 @@ def test_multi_expertise_task():
         name="writer", 
         primary_directive="""You are a technical writer who creates documentation. 
         Handle all writing and documentation tasks directly.""",
-        model="llama3.2",
+        model="muse-glimmer",
         provider="ollama"
     )
     
@@ -28,7 +28,7 @@ def test_multi_expertise_task():
         name="analyst",
         primary_directive="""You are a data analyst. Analyze data, create insights, 
         and provide technical analysis. Handle all analytical tasks directly.""",
-        model="llama3.2", 
+        model="muse-glimmer", 
         provider="ollama"
     )
     

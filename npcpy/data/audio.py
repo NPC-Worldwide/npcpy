@@ -1,3 +1,4 @@
+import io
 import os
 import numpy as np
 import tempfile
@@ -8,6 +9,7 @@ import re
 import json
 import subprocess
 import logging
+import wave
 
 from typing import Optional, List, Dict, Any
 
@@ -79,26 +81,13 @@ def transcribe_recording(audio_data):
 
 def run_transcription(audio_np):
     try:
-        temp_file = os.path.join(
-            tempfile.gettempdir(), f"temp_recording_{int(time.time())}.wav"
-        )
-        with wave.open(temp_file, "wb") as wf:
+        wav = io.BytesIO()
+        with wave.open(wav, "wb") as wf:
             wf.setnchannels(CHANNELS)
             wf.setsampwidth(2)
             wf.setframerate(RATE)
             wf.writeframes((audio_np * 32768).astype(np.int16).tobytes())
-        whisper_model = WhisperModel("large-v3", device="cuda" if torch.cuda.is_available() else "cpu")
-        segments, info = whisper_model.transcribe(temp_file, language="en", beam_size=5)
-        transcription = " ".join([segment.text for segment in segments])
-
-        try:
-            if os.path.exists(temp_file):
-                os.remove(temp_file)
-        except Exception:
-            if temp_file not in cleanup_files:
-                cleanup_files.append(temp_file)
-
-        return transcription.strip()
+        return stt_whisper(wav.getvalue(), model_size="large-v3", language="en")["text"]
 
     except Exception as e:
         print(f"Transcription error: {str(e)}")
@@ -237,17 +226,18 @@ def stt_openai(
     response.raise_for_status()
 
     if response_format == "verbose_json":
-        result = response.json()
+        result = response.json() or {}
         return {
-            "text": result.get("text", "").strip(),
-            "language": result.get("language", "en"),
+            "text": (result.get("text") or "").strip(),
+            "language": result.get("language") or "en",
             "duration": result.get("duration"),
-            "segments": result.get("segments", [])
+            "segments": result.get("segments") or [],
         }
     elif response_format == "json":
-        return {"text": response.json().get("text", "").strip()}
+        result = response.json() or {}
+        return {"text": (result.get("text") or "").strip()}
     else:
-        return {"text": response.text.strip()}
+        return {"text": (response.text or "").strip()}
 
 def stt_gemini(
     audio_data: bytes,
@@ -324,11 +314,11 @@ def stt_elevenlabs(
     response = requests.post(url, headers=headers, files=files, data=data)
     response.raise_for_status()
 
-    result = response.json()
+    result = response.json() or {}
     return {
-        "text": result.get("text", "").strip(),
+        "text": (result.get("text") or "").strip(),
         "language": result.get("language_code"),
-        "words": result.get("words", [])
+        "words": result.get("words") or [],
     }
 
 def stt_groq(
@@ -366,7 +356,8 @@ def stt_groq(
     response = requests.post(url, headers=headers, files=files, data=data)
     response.raise_for_status()
 
-    return {"text": response.json().get("text", "").strip()}
+    result = response.json() or {}
+    return {"text": (result.get("text") or "").strip()}
 
 def speech_to_text(
     audio_data: bytes,

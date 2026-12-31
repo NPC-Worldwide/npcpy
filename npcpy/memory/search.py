@@ -1,5 +1,4 @@
 from npcpy.data.load import load_file_contents
-from npcpy.data.web import search_web
 from npcpy.gen.embeddings import get_embeddings
 from npcpy.llm_funcs import get_llm_response
 from npcpy.npc_sysenv import render_markdown
@@ -45,14 +44,21 @@ def search_similar_texts(
     if len(doc_embeddings) == 0:
         raise ValueError("No valid document embeddings found")
 
+    if top_k <= 0:
+        return []
+
     doc_norms = np.linalg.norm(doc_embeddings, axis=1, keepdims=True)
     query_norm = np.linalg.norm(query_embedding)
 
     if query_norm == 0:
         raise ValueError("Query embedding is zero-length")
 
-    cosine_similarities = np.dot(doc_embeddings, query_embedding) / (
-        doc_norms.flatten() * query_norm
+    denom = doc_norms.flatten() * query_norm
+    cosine_similarities = np.divide(
+        np.dot(doc_embeddings, query_embedding),
+        denom,
+        out=np.zeros(len(doc_embeddings), dtype=float),
+        where=denom > 0,
     )
 
     top_indices = np.argsort(cosine_similarities)[::-1][:top_k]
@@ -66,70 +72,6 @@ def search_similar_texts(
         for idx in top_indices
     ]
 
-
-def execute_search_command(
-    command: str,
-    messages=None,
-    provider: str = None,
-):
-    """
-    Function Description:
-
-    Args:
-        command : str : Command
-        db_path : str : Database path
-
-    Keyword Args:
-        embedding_model : None : Embedding model
-        current_npc : None : Current NPC
-        text_data : None : Text data
-        text_data_embedded : None : Embedded text data
-        messages : None : Messages
-    Returns:
-        dict : dict : Dictionary
-
-    """
-
-    search_command = command.split()
-    if any("-p" in s for s in search_command) or any(
-        "--provider" in s for s in search_command
-    ):
-        provider = (
-            search_command[search_command.index("-p") + 1]
-            if "-p" in search_command
-            else search_command[search_command.index("--provider") + 1]
-        )
-    else:
-        provider = None
-    if any("-n" in s for s in search_command) or any(
-        "--num_results" in s for s in search_command
-    ):
-        num_results = (
-            search_command[search_command.index("-n") + 1]
-            if "-n" in search_command
-            else search_command[search_command.index("--num_results") + 1]
-        )
-    else:
-        num_results = 5
-
-    
-    command = command.replace(f"-p {provider}", "").replace(
-        f"--provider {provider}", ""
-    )
-    result = search_web(command, num_results=num_results, provider=provider)
-    if messages is None:
-        messages = []
-        messages.append({"role": "user", "content": command})
-
-    messages.append(
-        {"role": "assistant", "content": result[0] + f" \n Citation Links: {result[1]}"}
-    )
-
-    return {
-        "messages": messages,
-        "output": result[0] + f"\n\n\n Citation Links: {result[1]}",
-    }
-    
 
 def execute_rag_command(
     command: str,

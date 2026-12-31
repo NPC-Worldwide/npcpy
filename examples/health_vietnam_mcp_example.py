@@ -43,8 +43,8 @@ def main():
             "or de-identified parameters only. Always cite canonical URLs and "
             "include a non-diagnostic informational disclaimer."
         ),
-        model="gpt-4o-mini",
-        provider="openai",
+        model="muse-glimmer",
+        provider="ollama",
         mcp_servers=[HEALTH_VIETNAM_MCP_SERVER],
     )
 

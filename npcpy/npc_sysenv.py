@@ -9,7 +9,8 @@ import platform
 import sqlite3
 import subprocess
 import sys
-from typing import Dict, List
+from typing import Callable, Dict, List
+from urllib.parse import urlsplit
 import textwrap
 import json
 
@@ -29,10 +30,17 @@ INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
 NODECODE_DEFAULT_MODEL = "nodecode-cyber-v1"
 AIRUB_DEFAULT_MODEL = "claude-sonnet-5-5"
 HOPSCOTCH_DEFAULT_MODEL = "z-ai/glm-5.3"
+HARYAI_DEFAULT_MODEL = "deepseek-flash"
 KUNAVO_DEFAULT_MODEL = "claude-haiku-4-5"
 BF16_DEFAULT_MODEL = "bf16/auto"
+FLATKEY_DEFAULT_MODEL = "deepseek-v4-1-flash-1214"
 OPENDESIGN_DEFAULT_MODEL = "deepseek-v4.1-flash"
+DROPROUTER_DEFAULT_MODEL = "deepseek-v4.1-flash"
 SCROKROAD_DEFAULT_MODEL = "deepseek-v4.1-flash-uncensored"
+ANUBIS_ROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+SIDEHOP_DEFAULT_MODEL = "glm-5.3"
+XINDU_DEFAULT_MODEL = "gpt-6.3-astra"
+VOIGHT_DEFAULT_MODEL = "qwen/qwen3.8-27b"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -79,6 +87,15 @@ def resolve_bf16_settings(model=None, api_url=None, api_key=None):
     )
 
 
+def resolve_flatkey_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or FLATKEY_DEFAULT_MODEL,
+        api_url or os.environ.get("FLATKEY_API_URL") or "https://router.flatkey.ai/v1",
+        api_key or os.environ.get("FLATKEY_API_KEY"),
+    )
+
+
 def resolve_opendesign_settings(model=None, api_url=None, api_key=None):
     """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
     return (
@@ -88,12 +105,55 @@ def resolve_opendesign_settings(model=None, api_url=None, api_key=None):
     )
 
 
+def resolve_droprouter_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or DROPROUTER_DEFAULT_MODEL,
+        api_url or os.environ.get("DROPROUTER_API_URL") or "https://droprouter.com/v1",
+        api_key or os.environ.get("DROPROUTER_API_KEY"),
+    )
+
+
 def resolve_scrokroad_settings(model=None, api_url=None, api_key=None):
     """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
     return (
         model or SCROKROAD_DEFAULT_MODEL,
         api_url or os.environ.get("SCROKROAD_API_URL") or "https://api.scrokroad.com/v1",
         api_key or os.environ.get("SCROKROAD_API_KEY"),
+    )
+
+
+def resolve_anubis_router_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or ANUBIS_ROUTER_DEFAULT_MODEL,
+        api_url or os.environ.get("ANUBIS_ROUTER_API_URL") or "https://api.anubisrouter.com/v1",
+        api_key or os.environ.get("ANUBIS_ROUTER_API_KEY"),
+    )
+
+
+def resolve_sidehop_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or SIDEHOP_DEFAULT_MODEL,
+        api_url or os.environ.get("SIDEHOP_API_URL") or "https://api.sidehop.com/v1",
+        api_key or os.environ.get("SIDEHOP_API_KEY"),
+    )
+
+
+def resolve_xindu_settings(model=None, api_url=None, api_key=None):
+    """Resolve only Xindu credentials, including an explicitly blank override."""
+    key = api_key if api_key is not None else os.environ.get("XINDU_API_KEY")
+    return (
+        model or XINDU_DEFAULT_MODEL,
+        api_url or os.environ.get("XINDU_API_URL") or "https://xindu.xyz/v1",
+        (key or "").strip())
+def resolve_voight_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or VOIGHT_DEFAULT_MODEL,
+        api_url or os.environ.get("VOIGHT_API_URL") or "https://gateway.voight.xyz/v1",
+        api_key or os.environ.get("VOIGHT_API_KEY"),
     )
 
 
@@ -115,6 +175,41 @@ def _is_public_trustedrouter_chat_model(entry: dict) -> bool:
     return True
 
 
+def _fetch_gateway_models(
+    base_url: str,
+    key: str | None,
+    timeout: float,
+    include: Callable[[dict], bool] | None = None,
+) -> List[str]:
+    """Read an OpenAI-compatible catalog without mistaking errors for empty lists."""
+    url = urlsplit(base_url)
+    path = url.path.rstrip("/")
+    if not path.endswith("/models"):
+        path += "/models"
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    response = requests.get(
+        url._replace(path=path).geturl(), headers=headers, timeout=timeout
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if isinstance(payload, dict) and payload.get("error") is not None:
+        # Discovery failures are logged by callers. Never echo the gateway's message.
+        raise ValueError("Model discovery returned an error")
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+        raise ValueError("Expected a model list with a data array")
+
+    models = []
+    seen = set()
+    for entry in payload["data"]:
+        if not isinstance(entry, dict) or (include and not include(entry)):
+            continue
+        model_id = entry.get("id")
+        if isinstance(model_id, str) and model_id and model_id not in seen:
+            seen.add(model_id)
+            models.append(model_id)
+    return models
+
+
 def fetch_trustedrouter_models(
     api_url: str = None,
     api_key: str = None,
@@ -125,21 +220,11 @@ def fetch_trustedrouter_models(
         api_url
         or os.environ.get("TRUSTEDROUTER_API_URL")
         or "https://api.trustedrouter.com/v1"
-    ).rstrip("/")
+    )
     key = api_key if api_key is not None else os.environ.get("TRUSTEDROUTER_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
-    models = []
-    seen = set()
-    for entry in payload.get("data", []):
-        if _is_public_trustedrouter_chat_model(entry):
-            model_id = entry["id"]
-            if model_id not in seen:
-                seen.add(model_id)
-                models.append(model_id)
-    return models
+    return _fetch_gateway_models(
+        base_url, key, timeout, _is_public_trustedrouter_chat_model
+    )
 
 
 def fetch_llmtr_models(
@@ -152,24 +237,9 @@ def fetch_llmtr_models(
         api_url
         or os.environ.get("LLMTR_API_URL")
         or "https://llmtr.com/v1"
-    ).rstrip("/")
+    )
     key = api_key if api_key is not None else os.environ.get("LLMTR_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
-    models = []
-    seen = set()
-    for entry in payload.get("data", []):
-        if not isinstance(entry, dict):
-            continue
-        model_id = entry.get("id")
-        if not isinstance(model_id, str) or not model_id:
-            continue
-        if model_id not in seen:
-            seen.add(model_id)
-            models.append(model_id)
-    return models
+    return _fetch_gateway_models(base_url, key, timeout)
 
 
 def fetch_morse_models(
@@ -182,24 +252,9 @@ def fetch_morse_models(
         api_url
         or os.environ.get("MORSE_API_URL")
         or "https://inference.trymorse.ai/v1"
-    ).rstrip("/")
+    )
     key = api_key if api_key is not None else os.environ.get("MORSE_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
-    models = []
-    seen = set()
-    for entry in payload.get("data", []):
-        if not isinstance(entry, dict):
-            continue
-        model_id = entry.get("id")
-        if not isinstance(model_id, str) or not model_id:
-            continue
-        if model_id not in seen:
-            seen.add(model_id)
-            models.append(model_id)
-    return models
+    return _fetch_gateway_models(base_url, key, timeout)
 
 
 def fetch_nodecode_models(
@@ -212,27 +267,23 @@ def fetch_nodecode_models(
         api_url
         or os.environ.get("NODECODE_API_URL")
         or "https://api.nodecode.ai/v1"
-    ).rstrip("/")
+    )
     key = api_key if api_key is not None else os.environ.get("NODECODE_API_KEY")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
-    response = requests.get(f"{base_url}/models", headers=headers, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
-    models = []
-    seen = set()
-    for entry in payload.get("data", []):
-        if not isinstance(entry, dict):
-            continue
+
+    def is_chat(entry):
         kind = entry.get("kind")
-        if isinstance(kind, str) and kind and kind.lower() != "chat":
-            continue
-        model_id = entry.get("id")
-        if not isinstance(model_id, str) or not model_id:
-            continue
-        if model_id not in seen:
-            seen.add(model_id)
-            models.append(model_id)
-    return models
+        return not isinstance(kind, str) or not kind or kind.lower() == "chat"
+
+    return _fetch_gateway_models(base_url, key, timeout, is_chat)
+
+
+def fetch_xindu_models(api_url=None, api_key=None, timeout: float = 3.5) -> List[str]:
+    """List models available to the configured Xindu key."""
+    _, base_url, key = resolve_xindu_settings(api_url=api_url, api_key=api_key)
+    if not key:
+        return []
+    return _fetch_gateway_models(base_url, key, timeout)
+
 
 def get_data_dir() -> str:
     """Get the data directory."""
@@ -256,6 +307,18 @@ def get_config_dir() -> str:
         xdg_config = os.environ.get('XDG_CONFIG_HOME', os.path.expanduser('~/.config'))
         return os.path.join(xdg_config, 'npcsh')
 
+def is_gguf_model_file(filename: str, extensions=('.gguf', '.ggml')) -> bool:
+    """Return True if filename looks like a runnable GGUF/GGML model (not an mmproj vision projector)."""
+    if not filename or filename.startswith('.'):
+        return False
+    lower = os.path.basename(filename).lower()
+    if not lower.endswith(extensions):
+        return False
+    if lower.startswith('mmproj') or '-mmproj' in lower or '_mmproj' in lower:
+        return False
+    return True
+
+
 def get_models_dir() -> str:
     """Get the directory for storing models."""
     return os.path.join(get_data_dir(), 'npc_team', 'models')
@@ -264,14 +327,6 @@ def get_images_dir() -> str:
     """Get the directory for storing generated images."""
     return os.path.join(get_data_dir(), 'npc_team', 'images')
 
-def get_jobs_dir() -> str:
-    """Get the directory for cron/scheduled jobs."""
-    return os.path.join(get_data_dir(), 'npc_team', 'jobs')
-
-def get_triggers_dir() -> str:
-    """Get the directory for trigger scripts."""
-    return os.path.join(get_data_dir(), 'npc_team', 'triggers')
-
 def get_videos_dir() -> str:
     """Get the directory for generated videos."""
     return os.path.join(get_data_dir(), 'npc_team', 'videos')
@@ -279,10 +334,6 @@ def get_videos_dir() -> str:
 def get_attachments_dir() -> str:
     """Get the directory for attachments."""
     return os.path.join(get_data_dir(), 'npc_team', 'attachments')
-
-def get_logs_dir() -> str:
-    """Get the directory for logs."""
-    return os.path.join(get_data_dir(), 'npc_team', 'logs')
 
 try:
     if not ON_WINDOWS:
@@ -502,6 +553,22 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
                 nodecode_models = []
             for model_id in nodecode_models or sorted(_PROVIDER_FALLBACK_MODELS["nodecode"]):
                 available_models[model_id] = "nodecode"
+
+        # A project URL alone must not redirect a key from the process environment.
+        xindu_env = env_vars if "XINDU_API_KEY" in env_vars else os.environ
+        xindu_key = xindu_env.get("XINDU_API_KEY", "").strip()
+        if xindu_key:
+            try:
+                xindu_models = fetch_xindu_models(
+                    api_url=xindu_env.get("XINDU_API_URL"),
+                    api_key=xindu_key,
+                    timeout=timeout_seconds,
+                )
+            except (requests.RequestException, ValueError):
+                logging.info("Xindu live model discovery failed")
+            else:
+                for model_id in xindu_models:
+                    available_models.setdefault(model_id, "xindu")
     try:
         import ollama
         timeout_seconds = 5.0
@@ -538,7 +605,7 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
         try:
             for root, dirs, files in os.walk(scan_dir):
                 for f in files:
-                    if f.endswith(('.gguf', '.ggml')) and not f.startswith('.'):
+                    if is_gguf_model_file(f):
                         full_path = os.path.join(root, f)
                         if full_path not in seen_paths:
                             seen_paths.add(full_path)
@@ -547,7 +614,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
             logging.info(f"Error scanning GGUF directory {scan_dir}: {e}")
 
     try:
-        import requests
         response = requests.get('http://127.0.0.1:1234/v1/models', timeout=1)
         if response.ok:
             data = response.json()
@@ -558,7 +624,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
         logging.debug(f"LM Studio not available: {e}")
 
     try:
-        import requests
         response = requests.get('http://127.0.0.1:8080/v1/models', timeout=1)
         if response.ok:
             data = response.json()
@@ -604,7 +669,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
         logging.debug(f"llama-cpp-python not available: {e}")
 
     try:
-        import requests
         response = requests.get('http://127.0.0.1:8000/v1/models', timeout=1)
         if response.ok:
             data = response.json()
@@ -619,7 +683,6 @@ def get_locally_available_models(project_directory, airplane_mode=False, gguf_di
         logging.debug(f"OMLX server not available: {e}")
 
     try:
-        import requests
         response = requests.get('http://127.0.0.1:5000/v1/models', timeout=1)
         if response.ok:
             data = response.json()
@@ -1146,7 +1209,7 @@ def print_and_process_stream(response, model, provider):
         str_output += "\n\n[⚠️ Response interrupted by user]"
 
     return thinking_str+str_output   
-def get_system_message(npc, team=None, tool_capable=False) -> str:
+def get_system_message(npc, team=None, tool_capable=False, include_tools=True) -> str:
 
     if npc is None:
         return "You are a helpful assistant"
@@ -1210,7 +1273,7 @@ The current date and time are : {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
             if members:
                 system_message += "\nTeam members available for delegation:\n" + "\n".join(members) + "\n"
 
-    if hasattr(npc, 'jinxes_dict') and npc.jinxes_dict:
+    if include_tools and hasattr(npc, 'jinxes_dict') and npc.jinxes_dict:
         tool_lines = []
         for jname, jinx in npc.jinxes_dict.items():
             desc = getattr(jinx, 'description', '') or ''

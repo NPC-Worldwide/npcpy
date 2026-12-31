@@ -1923,12 +1923,12 @@ class NPC:
 
         return tools_for_llm, tool_executors
 
-    def get_system_prompt(self, simple=False, tool_capable=False):
+    def get_system_prompt(self, simple=False, tool_capable=False, include_tools=True):
         """Get system prompt for the NPC"""
         if simple or self.plain_system_message:
             return self.primary_directive
         else:
-            return get_system_message(self, team=self.team, tool_capable=tool_capable)
+            return get_system_message(self, team=self.team, tool_capable=tool_capable, include_tools=include_tools)
 
     def initialize_db(self, db_conn):
         """Explicitly attach a database connection for DB-dependent features."""
@@ -2584,6 +2584,21 @@ Requirements:
 
         return {"messages": messages, "output": jinx_output}
 
+def agent_tool_names(frontmatter: Dict[str, Any]) -> Optional[List[str]]:
+    """The `jinxes:` or `tools:` names of a markdown agent, or None when it sets none.
+
+    Agent files often write them as `tools: Read, Bash(git diff:*, git log:*)`,
+    so a string is split at the commas outside parentheses.
+    """
+    spec = frontmatter.get('jinxes', frontmatter.get('tools'))
+    if isinstance(spec, str):
+        spec = re.split(r',(?![^()]*\))', spec)
+    if not isinstance(spec, list):
+        return None
+    names = [str(item).strip() for item in spec if item]
+    return [name for name in names if name]
+
+
 class Team:
     def __init__(self,
                     team_path=None,
@@ -2707,6 +2722,29 @@ class Team:
                 logger.debug("[TEAM] Loaded skills from SKILLS_DIRECTORY: %s", skills_path)
             else:
                 logger.warning("[TEAM] SKILLS_DIRECTORY not found: %s", skills_path)
+
+        if getattr(self, 'use_global_jinxes', False):
+            existing_names = {j.jinx_name for j in self._raw_jinxes_list}
+            global_candidates = []
+            try:
+                from npcpy.npc_sysenv import get_data_dir
+                global_candidates.append(os.path.join(get_data_dir(), 'npc_team', 'jinxes'))
+            except Exception:
+                pass
+            global_candidates.append(os.path.expanduser('~/.npcsh/npc_team/jinxes'))
+            seen_global_dirs = set()
+            for gdir in global_candidates:
+                real_gdir = os.path.realpath(gdir)
+                if real_gdir in seen_global_dirs or not os.path.isdir(gdir):
+                    continue
+                seen_global_dirs.add(real_gdir)
+                if os.path.realpath(jinxes_dir) == real_gdir:
+                    continue
+                for jinx_obj in load_jinxes_from_directory(gdir):
+                    if jinx_obj.jinx_name not in existing_names:
+                        self._raw_jinxes_list.append(jinx_obj)
+                        existing_names.add(jinx_obj.jinx_name)
+                logger.debug("[TEAM] Loaded global jinxes from %s", gdir)
 
         self._jinx_path_map = {}
         for jinx_obj in self._raw_jinxes_list:
@@ -3005,6 +3043,7 @@ class Team:
                     self.providers = ctx_data.get('providers', [])
                     self.forenpc_name = ctx_data.get('forenpc', self.forenpc_name)
                     self.skills_directory = ctx_data.get('SKILLS_DIRECTORY', None)
+                    self.use_global_jinxes = bool(ctx_data.get('use_global_jinxes', False))
                 return ctx_data
         return {}
 
@@ -3325,9 +3364,7 @@ class Team:
                             model = fm.get('model', model)
                             provider = fm.get('provider', provider)
                             name = fm.get('name', name)
-                            fm_jinxes = fm.get('jinxes', fm.get('tools'))
-                            if isinstance(fm_jinxes, list):
-                                jinxes_spec = [str(s) for s in fm_jinxes if s]
+                            jinxes_spec = agent_tool_names(fm)
                         directive = parts[2].strip()
                     except Exception:
                         directive = content
@@ -4165,6 +4202,7 @@ class Agent(NPC):
             execute_tool,
             resolve_npc_tools,
             accumulate_tool_call_deltas,
+            INVALID_TOOL_ARGUMENTS,
         )
         from npcpy.gen.response import calculate_cost
 
@@ -4267,7 +4305,11 @@ class Agent(NPC):
                         if out:
                             iter_output_tokens = out
                     prompt_eval = getattr(chunk, "prompt_eval_count", None)
+                    if prompt_eval is None and isinstance(chunk, dict):
+                        prompt_eval = chunk.get("prompt_eval_count")
                     eval_count = getattr(chunk, "eval_count", None)
+                    if eval_count is None and isinstance(chunk, dict):
+                        eval_count = chunk.get("eval_count")
                     if prompt_eval:
                         iter_input_tokens = prompt_eval
                     if eval_count:
@@ -4366,7 +4408,10 @@ class Agent(NPC):
                     try:
                         tool_args = json.loads(tool_args) if tool_args.strip() else {}
                     except json.JSONDecodeError:
-                        tool_args = {}
+                        error = INVALID_TOOL_ARGUMENTS.format(tool_name)
+                        messages.append({"role": "tool", "tool_call_id": tool_id, "name": tool_name, "content": error})
+                        yield {"type": "tool_error", "name": tool_name, "id": tool_id, "error": error}
+                        continue
 
                 yield {"type": "tool_start", "name": tool_name, "id": tool_id, "args": tool_args}
 

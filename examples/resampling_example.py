@@ -67,7 +67,7 @@ def get_sentiment_from_new_persona(text: str) -> dict:
         primary_directive=persona_data["primary_directive"],
         model='gemma3:4b',  # Using a local Ollama model
         provider='ollama'
-        # model='gemini-1.5-flash', # Or use a remote model if you have the API key
+        # model='gemini-4-neon', # Or use a remote model if you have the API key
         # provider='gemini'
     )
     
