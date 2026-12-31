@@ -3,12 +3,10 @@
 Nothing here is a hardcoded model list. Models are enumerated from each
 provider's own live API:
 
-- Gemini Developer API: ``client.models.list()`` filtered to models whose
-  ``supported_actions`` include a video-generation action. (At time of
-  writing this returns none — Veo is not exposed on the Developer API, so we
-  surface no Gemini video models rather than inventing stale ids.)
-- Vertex AI: only when application default credentials are present/valid;
-  lists the live model catalog the same way.
+- Gemini: ``client.models.list()`` filtered to models whose
+  ``supported_actions`` include a video-generation action. (Veo is not
+  exposed on the Gemini Developer API, so this returns none rather than
+  inventing stale ids — if/when Google exposes video models they appear.)
 - Other providers (minimax, loopling) are listed only when their API key is
   configured, using the model id their own API documents.
 - diffusers is local and always available.
@@ -20,7 +18,6 @@ from typing import Dict, List
 
 VIDEO_PROVIDER_API_KEYS: Dict[str, str | None] = {
     "gemini": "GEMINI_API_KEY",
-    "vertex": None,  # uses application default credentials, not a simple key
     "minimax": "MINIMAX_API_KEY",
     "loopling": "LOOPLING_API_KEY",
     "diffusers": None,
@@ -30,7 +27,7 @@ VIDEO_PROVIDER_API_KEYS: Dict[str, str | None] = {
 def _provider_available(provider: str) -> bool:
     env_key = VIDEO_PROVIDER_API_KEYS.get(provider)
     if env_key is None:
-        return provider == "diffusers" or provider == "vertex"
+        return provider == "diffusers"
     return bool(os.environ.get(env_key))
 
 
@@ -64,39 +61,6 @@ def _gemini_video_models() -> List[dict]:
     return models
 
 
-def _vertex_video_models() -> List[dict]:
-    """Enumerate video-capable models from live Vertex AI (needs ADC)."""
-    models: List[dict] = []
-    try:
-        import google.auth
-        from google import genai
-    except Exception:
-        return models
-    try:
-        creds, project = google.auth.default()
-        client = genai.Client(
-            vertexai=True,
-            project=project,
-            location=os.environ.get("VERTEX_LOCATION", "us-central1"),
-            credentials=creds,
-        )
-        for m in client.models.list():
-            dump = m.model_dump()
-            name = str(dump.get("name") or "")
-            actions = dump.get("supported_actions") or []
-            if not (any("video" in str(a).lower() for a in actions) or "veo" in name.lower()):
-                continue
-            short = name.split("/")[-1]
-            models.append({
-                "value": short,
-                "provider": "vertex",
-                "display_name": f"{dump.get('display_name') or short} | vertex",
-            })
-    except Exception as e:
-        print(f"[video_providers] vertex discovery failed: {e}")
-    return models
-
-
 def discover_video_models() -> List[dict]:
     """All video models from live provider APIs + configured providers."""
     models: List[dict] = []
@@ -109,10 +73,8 @@ def discover_video_models() -> List[dict]:
         seen.add(key)
         models.append(entry)
 
-    # Google video-capable models (gemini dev API + vertex when creds work).
+    # Google video-capable models from the live Gemini Developer API.
     for entry in _gemini_video_models():
-        _add(entry)
-    for entry in _vertex_video_models():
         _add(entry)
 
     # Providers with a documented fixed model id, gated on their API key.
