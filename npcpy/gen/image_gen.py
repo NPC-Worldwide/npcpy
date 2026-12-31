@@ -119,7 +119,7 @@ def generate_image_diffusers(
         torch_dtype = torch.float16 if device != "cpu" and torch.cuda.is_available() else torch.float32
         
         if os.path.isdir(model):
-            print(f"🌋 Loading fine-tuned Diffusers model from local path: {model}")
+            print(f"🌋 Loading fine-tuned Diffusers model from local path: {model}", flush=True)
             
             checkpoint_path = os.path.join(model, 'model_final.pt')
             if os.path.exists(checkpoint_path):
@@ -169,7 +169,7 @@ def generate_image_diffusers(
                 raise OSError(f"Error: Fine-tuned model directory {model} does not contain 'model_final.pt'")
 
         else:
-            print(f"🌋 Loading standard Diffusers model: {model}")
+            print(f"🌋 Loading standard Diffusers model: {model}", flush=True)
             if 'Qwen' in model:
                 pipe = DiffusionPipeline.from_pretrained(
                     model,
@@ -199,6 +199,7 @@ def generate_image_diffusers(
             except Exception:
                 pass
         
+        print(f"🌋 Running diffusion inference (20 steps, {width}x{height}, device={device})...", flush=True)
         with torch.inference_mode():
             result = pipe(prompt, height=height, width=width, num_inference_steps=20)
             image = result.images[0]
@@ -520,11 +521,11 @@ def generate_image(
             raise ValueError("Image editing not supported with diffusers provider")
 
         if custom_model_path and os.path.isdir(custom_model_path):
-            print(f"🌋 Using custom Diffusers model from path: {custom_model_path}")
+            print(f"🌋 Using custom Diffusers model from path: {custom_model_path}", flush=True)
             model_to_use = custom_model_path
         else:
             model_to_use = model
-            print(f"🌋 Using standard Diffusers model: {model_to_use}")
+            print(f"🌋 Using standard Diffusers model: {model_to_use}", flush=True)
 
         for _ in range(n_images):
             try:
