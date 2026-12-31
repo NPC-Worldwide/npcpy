@@ -154,61 +154,14 @@ def generate_video_diffusers(
     save_frames_to_video(output.frames, output_path)
     return output_path
 
-def generate_video_veo3(
-    prompt: str,
-    model: str, 
-    negative_prompt: str = "",
-    output_path: str = "",
-    api_key: str = None,
-):
-    """
-    Generate video using Google's Veo 3 API with synchronized audio.
-    """
-    import time
-    import os
-    from google import genai
-    from google.genai import types
-    if api_key is None:
-        api_key = os.environ.get('GEMINI_API_KEY')
-
-    client = genai.Client(        api_key=api_key)
-    
-    config = types.GenerateVideosConfig()
-    if negative_prompt:
-        config.negative_prompt = negative_prompt
-    
-    operation = client.models.generate_videos(
-        model=model,
-        prompt=prompt,
-        config=config,
-    )
-    
-    while not operation.done:
-        time.sleep(20)
-        operation = client.operations.get(operation)
-    
-    generated_video = operation.result.generated_videos[0]
-    
-    from npcpy.npc_sysenv import get_videos_dir
-    videos_dir = get_videos_dir()
-    os.makedirs(videos_dir, exist_ok=True)
-    if output_path == "":
-        output_path = _default_video_path(prompt, "veo3")
-    
-    client.files.download(file=generated_video.video)
-    generated_video.video.save(output_path)
-    
-    return output_path
-
-
-def generate_video_omni(
+def generate_video_gemini(
     prompt: str,
     model: str = "gemini-omni-1.2-flash",
     output_path: str = "",
     api_key: str = None,
 ):
     """
-    Generate video using Google's Gemini Omni Interactions API.
+    Generate video using Google's Gemini Interactions API.
     """
     import base64
     import os
@@ -226,7 +179,7 @@ def generate_video_omni(
     output_video = getattr(interaction, "output_video", None)
     video_data = getattr(output_video, "data", None)
     if not video_data:
-        raise RuntimeError("Gemini Omni returned no video data")
+        raise RuntimeError("Gemini returned no video data")
 
     if isinstance(video_data, bytes):
         video_bytes = video_data
@@ -237,7 +190,7 @@ def generate_video_omni(
     videos_dir = get_videos_dir()
     os.makedirs(videos_dir, exist_ok=True)
     if output_path == "":
-        output_path = _default_video_path(prompt, "omni")
+        output_path = _default_video_path(prompt, "gemini")
 
     with open(output_path, "wb") as f:
         f.write(video_bytes)

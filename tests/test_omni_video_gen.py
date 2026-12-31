@@ -31,13 +31,13 @@ def _install_fake_omni_genai(monkeypatch, calls, video_bytes=b"omni-mp4", return
     monkeypatch.setitem(sys.modules, "google.genai", genai_module)
 
 
-def test_generate_video_omni_writes_decoded_video(monkeypatch, tmp_path):
+def test_generate_video_gemini_writes_decoded_video(monkeypatch, tmp_path):
     calls = {}
     _install_fake_omni_genai(monkeypatch, calls, video_bytes=b"fake-video-bytes")
     monkeypatch.setenv("GEMINI_API_KEY", "env-key")
-    output = tmp_path / "omni.mp4"
+    output = tmp_path / "gemini.mp4"
 
-    result = video_gen.generate_video_omni(
+    result = video_gen.generate_video_gemini(
         "A misty pine forest at sunrise",
         output_path=str(output),
         api_key="explicit-key",
@@ -52,26 +52,48 @@ def test_generate_video_omni_writes_decoded_video(monkeypatch, tmp_path):
     }
 
 
-def test_generate_video_omni_default_output_path_and_env_key(monkeypatch, tmp_path):
+def test_generate_video_gemini_default_output_path_and_env_key(monkeypatch, tmp_path):
     calls = {}
     _install_fake_omni_genai(monkeypatch, calls)
     monkeypatch.setenv("GEMINI_API_KEY", "env-key")
     monkeypatch.setattr(npc_sysenv, "get_videos_dir", lambda: str(tmp_path))
 
-    result = video_gen.generate_video_omni("A boat on calm water")
+    result = video_gen.generate_video_gemini("A boat on calm water")
 
     assert calls["api_key"] == "env-key"
     assert os.path.dirname(result) == str(tmp_path)
-    assert result.endswith("_omni.mp4")
+    assert result.endswith("_gemini.mp4")
     assert os.path.isfile(result)
 
 
-def test_generate_video_omni_raises_when_no_video_data(monkeypatch, tmp_path):
+def test_generate_video_gemini_default_output_path_does_not_overwrite(
+    monkeypatch, tmp_path
+):
+    calls = {}
+    _install_fake_omni_genai(monkeypatch, calls)
+    monkeypatch.setattr(npc_sysenv, "get_videos_dir", lambda: str(tmp_path))
+
+    paths = [
+        video_gen.generate_video_gemini(prompt)
+        for prompt in (
+            "A cat runs through the forest",
+            "A cat runs through the meadow",
+            "A cat runs through the forest",
+        )
+    ]
+
+    assert len(set(paths)) == 3
+    assert all(os.path.dirname(path) == str(tmp_path) for path in paths)
+    assert all(os.path.isfile(path) for path in paths)
+    assert all(path.endswith("_gemini.mp4") for path in paths)
+
+
+def test_generate_video_gemini_raises_when_no_video_data(monkeypatch, tmp_path):
     calls = {}
     _install_fake_omni_genai(monkeypatch, calls, return_empty=True)
 
     with pytest.raises(RuntimeError, match="no video data"):
-        video_gen.generate_video_omni(
+        video_gen.generate_video_gemini(
             "A boat on calm water",
             output_path=str(tmp_path / "empty.mp4"),
             api_key="k",
