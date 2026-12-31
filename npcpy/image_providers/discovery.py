@@ -187,7 +187,7 @@ _LITELLM_IMAGE_PROVIDER_ATTRS = {
 }
 
 # Provider API keys. A ``None`` value means the provider is local/keyless and is
-# always surfaced in discovery (e.g. ollama, diffusers).
+# always surfaced in discovery (e.g. diffusers).
 IMAGE_PROVIDER_API_KEYS = {
     "openai": "OPENAI_API_KEY",
     "gemini": "GEMINI_API_KEY",
@@ -201,7 +201,6 @@ IMAGE_PROVIDER_API_KEYS = {
     "bagel": "BAGEL_API_KEY",
     "leonardo": "LEONARDO_API_KEY",
     "ideogram": "IDEOGRAM_API_KEY",
-    "ollama": None,
     "diffusers": None,
 }
 
@@ -280,34 +279,6 @@ def discover_provider_with_fallbacks(provider: str) -> List[ImageModel]:
     return models
 
 
-def discover_ollama(base_url: str = "http://localhost:11434") -> List[ImageModel]:
-    """Discover image-capable models from a local Ollama server."""
-    try:
-        import urllib.request
-        import urllib.error
-        req = urllib.request.Request(f"{base_url}/api/tags", method="GET")
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception as e:
-        print(f"[image_providers] ollama discovery failed: {e}")
-        return []
-
-    models: List[ImageModel] = []
-    for m in data.get("models", []):
-        name = m.get("name", m.get("model"))
-        if not name:
-            continue
-        # Heuristic: many image models include "vision", "image", "llava",
-        # "bakllava", "moondream", etc. in their name.  We surface them all and
-        # let the UI / generation endpoint decide if they really work.
-        models.append({
-            "value": name,
-            "provider": "ollama",
-            "display_name": f"{name} | ollama",
-        })
-    return models
-
-
 def discover_diffusers() -> List[ImageModel]:
     """Local HuggingFace diffusers cache + curated presets + custom slot."""
     seen: set = set()
@@ -336,9 +307,7 @@ def discover_diffusers() -> List[ImageModel]:
 # ---------------------------------------------------------------------------
 
 for _provider_name in IMAGE_PROVIDER_API_KEYS:
-    if _provider_name == "ollama":
-        DEFAULT_REGISTRY.register(_provider_name, discover_ollama)
-    elif _provider_name == "diffusers":
+    if _provider_name == "diffusers":
         DEFAULT_REGISTRY.register(_provider_name, discover_diffusers)
     else:
         # Use a closure so the provider name is captured correctly.

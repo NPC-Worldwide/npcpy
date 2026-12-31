@@ -3973,7 +3973,6 @@ _LITELLM_IMAGE_PROVIDER_ATTRS = {
     "together": (None, None),
     "fireworks": (None, None),
     "deepinfra": (None, None),
-    "ollama": (None, None),
     "diffusers": (None, None),
 }
 
@@ -4043,7 +4042,6 @@ IMAGE_PROVIDER_API_KEYS = {
     "bagel": "BAGEL_API_KEY",
     "leonardo": "LEONARDO_API_KEY",
     "ideogram": "IDEOGRAM_API_KEY",
-    "ollama": None,
     "diffusers": None,
 }
 def _get_finetuned_models_internal(current_path=None):
