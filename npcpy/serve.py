@@ -4680,8 +4680,14 @@ OLLAMA_DOWNLOAD_JOBS = {}
 
 
 def _diffusers_download_worker(repo_id: str, job_id: str):
-    """Download a diffusers model into the HF cache with progress tracking."""
+    """Download a diffusers model into the HF cache with live progress tracking.
+
+    ``snapshot_download`` has no public per-file progress hook, so we run it in a
+    worker thread and poll the target cache folder size on the main worker loop
+    to report progress / ETA while the download is in flight.
+    """
     import time
+    from threading import Thread
     from huggingface_hub import snapshot_download, HfApi
     from huggingface_hub.constants import HUGGINGFACE_HUB_CACHE
     from pathlib import Path
@@ -4689,7 +4695,7 @@ def _diffusers_download_worker(repo_id: str, job_id: str):
     start = time.time()
 
     def _update(**kwargs):
-        DIFFUSERS_DOWNLOAD_JOBS[job_id].update(kwargs)
+        DIFFUSERS_DOWNLOAD_JOBS.setdefault(job_id, {}).update(kwargs)
 
     _update(
         status="downloading",
@@ -4702,72 +4708,80 @@ def _diffusers_download_worker(repo_id: str, job_id: str):
         elapsed_seconds=0,
     )
 
+    folder_name = repo_id.replace("/", "--")
+    folder = Path(HUGGINGFACE_HUB_CACHE) / f"models--{folder_name}"
+
+    total = 0
     try:
-        # Try to get total size ahead of time so we can report percent/ETA.
-        try:
-            api = HfApi()
-            info = api.model_info(repo_id)
-            siblings = getattr(info, "siblings", None) or []
-            total = 0
-            for sibling in siblings:
-                size = getattr(sibling, "size", None)
-                if isinstance(size, (int, float)):
-                    total += int(size)
-            if total > 0:
-                _update(total_bytes=total)
-        except Exception as e:
-            print(f"[diffusers:{job_id}] could not pre-compute total size: {e}")
-
-        # Download.  huggingface_hub does not expose per-file progress in the
-        # public API, so we poll the cache folder size as a proxy.
-        snapshot_download(
-            repo_id,
-            repo_type="model",
-            resume_download=True,
-            local_files_only=False,
-        )
-
-        folder_name = repo_id.replace("/", "--")
-        cache_dir = Path(HUGGINGFACE_HUB_CACHE)
-        folder = cache_dir / f"models--{folder_name}"
-        total = DIFFUSERS_DOWNLOAD_JOBS[job_id].get("total_bytes") or 0
-        last_size = 0
-        stable_for = 0
-        while True:
-            size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
-            elapsed = time.time() - start
-            progress = min(100, int((size / total) * 100)) if total and total > 0 else None
-            _update(
-                downloaded_bytes=size,
-                progress=progress,
-                elapsed_seconds=int(elapsed),
-                message=f"Downloading {repo_id} ({progress or 0}%)",
-            )
-            if size == last_size:
-                stable_for += 1
-                if stable_for >= 6:  # ~3s stable -> assume done
-                    break
-            else:
-                stable_for = 0
-            last_size = size
-            time.sleep(0.5)
-
-        elapsed = time.time() - start
-        _update(
-            status="completed",
-            message=f"Model downloaded and cached in {elapsed:.1f}s.",
-            progress=100,
-            elapsed_seconds=int(elapsed),
-        )
+        info = HfApi().model_info(repo_id)
+        siblings = getattr(info, "siblings", None) or []
+        for sibling in siblings:
+            size = getattr(sibling, "size", None)
+            if isinstance(size, (int, float)):
+                total += int(size)
+        if total > 0:
+            _update(total_bytes=total)
     except Exception as e:
+        print(f"[diffusers:{job_id}] could not pre-compute total size: {e}")
+
+    dl_error = {"err": None}
+
+    def _do_download():
+        try:
+            snapshot_download(repo_id, repo_type="model", local_files_only=False)
+        except Exception as e:
+            dl_error["err"] = e
+
+    t = Thread(target=_do_download, daemon=True)
+    t.start()
+
+    last_size = 0
+    while t.is_alive():
+        try:
+            size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) if folder.exists() else 0
+        except Exception:
+            size = last_size
         elapsed = time.time() - start
-        err_msg = str(e)
+        progress = min(100, int((size / total) * 100)) if total and total > 0 else None
+        eta = None
+        if progress and 0 < progress < 100 and size > 0:
+            eta = int(elapsed * (100 - progress) / progress)
+        _update(
+            downloaded_bytes=size,
+            progress=progress,
+            elapsed_seconds=int(elapsed),
+            eta_seconds=eta,
+            message=f"Downloading {repo_id}"
+            + (f" ({progress}%)" if progress is not None else ""),
+        )
+        last_size = size
+        time.sleep(0.5)
+
+    t.join()
+
+    elapsed = time.time() - start
+    if dl_error["err"] is not None:
+        err_msg = str(dl_error["err"])
         print(f"[diffusers:{job_id}] download failed: {err_msg}")
         _update(
             status="failed",
             message=err_msg,
             elapsed_seconds=int(elapsed),
         )
+        return
+
+    try:
+        size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) if folder.exists() else last_size
+    except Exception:
+        size = last_size
+    _update(
+        status="completed",
+        message=f"Model downloaded and cached in {elapsed:.1f}s.",
+        progress=100,
+        downloaded_bytes=size,
+        elapsed_seconds=int(elapsed),
+        eta_seconds=0,
+    )
 
 
 @app.route('/api/diffusers/download', methods=['POST'])
@@ -4810,10 +4824,9 @@ def diffusers_download_status_api():
         job["elapsed_seconds"] = int(time.time() - job["started_at"])
         total = job.get("total_bytes")
         progress = job.get("progress")
-        if total and progress and 0 < progress < 100:
+        if job.get("eta_seconds") is None and total and progress and 0 < progress < 100:
             elapsed = job["elapsed_seconds"]
-            eta = int(elapsed * (100 - progress) / progress) if progress else None
-            job["eta_seconds"] = eta
+            job["eta_seconds"] = int(elapsed * (100 - progress) / progress)
     return jsonify(job)
 
 
