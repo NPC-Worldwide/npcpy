@@ -5053,7 +5053,7 @@ def stream():
             if not provider and resolved_provider:
                 provider = resolved_provider
                 print(f"[STREAM] Resolved provider from team/npc defaults: {provider}")
-            if not api_url and resolved_api_url:
+            if not api_url and resolved_api_url and (provider != "gmi" or resolved_provider == "gmi"):
                 api_url = resolved_api_url
                 print(f"[STREAM] Resolved api_url from team/npc defaults: {api_url}")
         except Exception as e:

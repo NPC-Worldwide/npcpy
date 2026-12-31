@@ -124,3 +124,19 @@ def test_server_stream(sent, monkeypatch, tmp_path, mode, npc_provider, requeste
     assert sorted(set(sent)) == expected
     if not expected:
         assert "openai-like" in body
+
+
+@pytest.mark.parametrize("url_owner", ["npc", "team"])
+def test_server_stream_without_a_model_is_not_an_error(sent, monkeypatch, tmp_path, url_owner):
+    corp = "http://corp.invalid/v1"
+    npc = NPC(name="n", primary_directive="d", provider="openai-like", model="local",
+              api_url=corp if url_owner == "npc" else None)
+    team = SimpleNamespace(npcs={"n": npc}, provider="openai-like", model="local", api_key=None,
+                           api_url=corp if url_owner == "team" else None)
+    monkeypatch.setattr(serve.app, "registered_teams", {"t": team}, raising=False)
+    monkeypatch.setitem(serve.app.config, "DB_PATH", str(tmp_path / "history.db"))
+    with serve.app.test_client() as client:
+        client.post("/api/stream", json={
+            "commandstr": "hello", "conversationId": "c", "npc": "n", "provider": "gmi",
+        }).get_data()
+    assert sorted(set(sent)) == [GMI]
