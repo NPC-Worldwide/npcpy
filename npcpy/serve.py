@@ -4886,7 +4886,7 @@ def get_video_models_api():
     provider API keys) rather than a hardcoded list, so they stay current.
     """
     try:
-        from npcpy.video_providers import discover_video_models, discover_video_providers
+        from npcpy.gen.video_gen import discover_video_models, discover_video_providers
         video_models = discover_video_models()
         return jsonify({
             "models": video_models,
