@@ -1442,6 +1442,20 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>QuickSilver Pro</summary>
+
+Set `QUICKSILVERPRO_API_KEY` and select `provider="quicksilverpro"` for chat completions via [QuickSilver Pro](https://quicksilverpro.io/?utm_source=npcpy), a prepaid OpenAI-compatible API for DeepSeek, Qwen, Kimi, GLM, GPT, Gemini and other models.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="quicksilverpro", model="deepseek-v4.1-flash-1214")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.quicksilverpro.io/v1`; set `QUICKSILVERPRO_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Create a key in the [dashboard](https://quicksilverpro.io/dashboard/?utm_source=npcpy) and see the [docs](https://quicksilverpro.io/docs/?utm_source=npcpy).
+
+</details>
 <details><summary>Requesty</summary>
 
 Set `REQUESTY_API_KEY` and use `provider="requesty"` with a `vendor/model` ID from Requesty's public model list (`GET https://router.requesty.ai/v1/models`), for example `openai/gpt-4o-mini`, `anthropic/claude-sonnet-5` or `google/gemini-2.5-flash`. Requests go to the OpenAI-compatible Base URL `https://router.requesty.ai/v1` and are routed to the first-party providers (OpenAI, Anthropic, Google and others); set `REQUESTY_API_URL` to override it, for example `https://router.eu.requesty.ai/v1` for the EU endpoint. Keys are created in the [Requesty dashboard](https://app.requesty.ai/api-keys).
