@@ -1776,7 +1776,8 @@ class NPC:
                 self.model = self.team.model
             if not self.provider and hasattr(self.team, 'provider'):
                 self.provider = self.team.provider
-            if not self.api_url and hasattr(self.team, 'api_url'):
+            if (not self.api_url and hasattr(self.team, 'api_url')
+                    and (self.provider != "gmi" or getattr(self.team, 'provider', None) == "gmi")):
                 self.api_url = self.team.api_url
             if not self.api_key and hasattr(self.team, 'api_key'):
                 self.api_key = self.team.api_key
@@ -3880,7 +3881,9 @@ class Agent(NPC):
                 'model': npc_model,
                 'provider': npc_provider,
                 'team': kwargs.pop('team', None) or getattr(npc, 'team', None),
-                'api_url': kwargs.pop('api_url', None) or getattr(npc, 'api_url', None),
+                'api_url': kwargs.pop('api_url', None) or (
+                    getattr(npc, 'api_url', None)
+                    if npc_provider != "gmi" or getattr(npc, 'provider', None) == "gmi" else None),
                 'api_key': kwargs.pop('api_key', None) or getattr(npc, 'api_key', None),
                 'memory': getattr(npc, 'memory', False),
                 **kwargs,

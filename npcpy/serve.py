@@ -5219,13 +5219,13 @@ def stream():
             if not provider and resolved_provider:
                 provider = resolved_provider
                 print(f"[STREAM] Resolved provider from team/npc defaults: {provider}")
-            if not api_url and resolved_api_url:
+            if not api_url and resolved_api_url and (provider != "gmi" or resolved_provider == "gmi"):
                 api_url = resolved_api_url
                 print(f"[STREAM] Resolved api_url from team/npc defaults: {api_url}")
         except Exception as e:
             print(f"[STREAM] Could not resolve model/provider from defaults: {e}")
 
-    if npc_object is not None:
+    if npc_object is not None and (provider != "gmi" or getattr(npc_object, 'provider', None) == "gmi"):
         try:
             api_url = api_url or (npc_object.api_url if npc_object.api_url else None)
         except AttributeError:

@@ -396,9 +396,11 @@ def resolve_model_provider(
         npc = None
     if getattr(team, "provider", None) == "quicksilverpro":
         team = None
-    if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
+    if (a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None
+            and (p != "gmi" or getattr(npc, 'provider', None) == "gmi")):
         a_url = npc.api_url
-    if a_url is None and team is not None and getattr(team, 'api_url', None) is not None:
+    if (a_url is None and team is not None and getattr(team, 'api_url', None) is not None
+            and (p != "gmi" or getattr(team, 'provider', None) == "gmi")):
         a_url = team.api_url
     if a_key is None and npc is not None and getattr(npc, 'api_key', None) is not None:
         a_key = npc.api_key

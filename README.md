@@ -1588,6 +1588,27 @@ print(response["response"])
 ```
 
 </details>
+<details><summary>GMI Cloud</summary>
+
+Set `GMI_API_KEY` and use `provider="gmi"` with a model ID from [GMI Cloud](https://docs.gmicloud.ai), for example `deepseek-ai/DeepSeek-V4-Flash`. Requests go through LiteLLM to the OpenAI-compatible Base URL `https://api.gmi-serving.com/v1`. Keys are created in the console under Settings → API Keys; see the [quickstart](https://docs.gmicloud.ai/quickstart).
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", model="deepseek-ai/DeepSeek-V4-Flash", provider="gmi")
+print(response["response"])
+```
+
+`provider="gmi"` always talks to GMI Cloud, so leave `api_url` unset; any other address raises a `ValueError`. To go through a proxy or a custom address, use `provider="openai-like"` with that `api_url`, and pass the key as `api_key` because `openai-like` does not read `GMI_API_KEY`:
+
+```python
+import os
+
+response = get_llm_response("Say hello in one short sentence.", model="deepseek-ai/DeepSeek-V4-Flash", provider="openai-like",
+                            api_url="http://localhost:8000/v1", api_key=os.environ["GMI_API_KEY"])
+```
+
+</details>
 
 <details><summary>Xindu</summary>
 

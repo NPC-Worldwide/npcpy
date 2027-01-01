@@ -3180,6 +3180,12 @@ def get_litellm_response(
         api_params["api_base"] = api_url
         if provider != "anthropic":
             provider = "openai"
+    elif provider == "gmi" and api_url and api_url.rstrip("/") != "https://api.gmi-serving.com/v1":
+        raise ValueError(
+            'provider="gmi" does not use api_url. For a proxy or custom address, use '
+            'provider="openai-like" with that api_url and pass your key as api_key '
+            '(openai-like does not read GMI_API_KEY). For GMI Cloud itself, leave api_url unset.'
+        )
 
     if isinstance(format, type) and issubclass(format, BaseModel):
         api_params["response_format"] = format
