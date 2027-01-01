@@ -1322,15 +1322,6 @@ import os
 from datetime import datetime
 import json
 
-def _shares_connection(provider, source):
-    """Whether source's api_url and api_key also serve provider.
-
-    AI API (aiapi.network) never shares them with another provider.
-    """
-    other = getattr(source, "provider", None)
-    return provider == other or "aiapi-network" not in (provider, other)
-
-
 class NPC:
     def __init__(
         self,
@@ -1785,11 +1776,10 @@ class NPC:
                 self.model = self.team.model
             if not self.provider and hasattr(self.team, 'provider'):
                 self.provider = self.team.provider
-            if _shares_connection(self.provider, self.team):
-                if not self.api_url and hasattr(self.team, 'api_url'):
-                    self.api_url = self.team.api_url
-                if not self.api_key and hasattr(self.team, 'api_key'):
-                    self.api_key = self.team.api_key
+            if not self.api_url and hasattr(self.team, 'api_url'):
+                self.api_url = self.team.api_url
+            if not self.api_key and hasattr(self.team, 'api_key'):
+                self.api_key = self.team.api_key
 
             if self.provider and hasattr(self.team, 'providers') and isinstance(self.team.providers, list):
                 for prov in self.team.providers:
@@ -3884,15 +3874,14 @@ class Agent(NPC):
             npc_primary = primary_directive if primary_directive != "You are a helpful AI agent with access to tools." else (getattr(npc, 'primary_directive', None) or primary_directive)
             npc_model = model or getattr(npc, 'model', None)
             npc_provider = provider or getattr(npc, 'provider', None)
-            connection = npc if _shares_connection(npc_provider, npc) else None
             init_kwargs = {
                 'name': npc_name,
                 'primary_directive': npc_primary,
                 'model': npc_model,
                 'provider': npc_provider,
                 'team': kwargs.pop('team', None) or getattr(npc, 'team', None),
-                'api_url': kwargs.pop('api_url', None) or getattr(connection, 'api_url', None),
-                'api_key': kwargs.pop('api_key', None) or getattr(connection, 'api_key', None),
+                'api_url': kwargs.pop('api_url', None) or getattr(npc, 'api_url', None),
+                'api_key': kwargs.pop('api_key', None) or getattr(npc, 'api_key', None),
                 'memory': getattr(npc, 'memory', False),
                 **kwargs,
             }

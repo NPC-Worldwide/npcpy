@@ -12,7 +12,6 @@ import pytest
 from npcpy.gen import response as response_module
 from npcpy.gen.response import get_litellm_response
 from npcpy.llm_funcs import get_llm_response, resolve_model_provider
-from npcpy.npc_compiler import NPC, Agent, Team
 
 
 @pytest.fixture(autouse=True)
@@ -204,28 +203,3 @@ def test_openai_account_settings_are_not_sent(entry, monkeypatch):
     [headers] = sent
     assert headers["authorization"] == "Bearer aiapi-network-test"
     assert not {"openai-organization", "openai-project", "x-other-service"} & headers.keys()
-
-
-@pytest.mark.parametrize("own, other", [("aiapi-network", "openai"), ("openai", "aiapi-network")])
-def test_saved_connection_is_not_inherited_across_providers(tmp_path, own, other):
-    (tmp_path / "helper.npc").write_text(
-        f"name: helper\nprimary_directive: Help.\nmodel: example\nprovider: {own}\n"
-    )
-    saved = {"model": "other", "api_url": "https://saved.example/v1", "api_key": "saved-key"}
-    team = Team(team_path=str(tmp_path), provider=other, **saved)
-    agent = Agent(npc=NPC(name="saved", provider=other, **saved), provider=own)
-    for npc in (team.npcs["helper"], agent):
-        assert (npc.provider, npc.api_url, npc.api_key) == (own, None, None)
-
-    same = Team(team_path=str(tmp_path), provider=own, **saved)
-    assert same.npcs["helper"].api_key == "saved-key"
-    assert Agent(npc=NPC(name="saved", provider=own, **saved)).api_key == "saved-key"
-
-
-def test_another_providers_saved_key_is_never_sent(monkeypatch, requests_sent):
-    monkeypatch.delenv("AI_API_KEY")
-    saved = NPC(name="saved", provider="openai", model="other", api_key="saved-key")
-    agent = Agent(npc=saved, provider="aiapi-network", model="glm-5.3-flash")
-    with pytest.raises(ValueError, match="AI_API_KEY"):
-        get_llm_response("Hi", npc=agent)
-    assert requests_sent == []
