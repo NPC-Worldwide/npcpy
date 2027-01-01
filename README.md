@@ -1514,6 +1514,20 @@ print(response["response"])
 The default OpenAI-compatible base URL is `https://api.sidehop.com/v1`; set `SIDEHOP_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. Keys are created on the [API keys page](https://sidehop.com/dashboard/settings/keys/); see the [docs](https://sidehop.com/docs/) and [models page](https://sidehop.com/models/).
 
 </details>
+<details><summary>Infron</summary>
+
+Set `INFRON_API_KEY` and choose a chat model from the [catalog](https://llm.onerouter.pro/v1/models).
+Keep the vendor prefix. The default is `openai/gpt-4o-mini`.
+The [SDK guide](https://infron.ai/docs/frameworks-and-integrations/openai-sdk) describes the endpoint.
+Use `INFRON_API_URL` to override it.
+
+```python
+response = get_llm_response("Say hello.", provider="infron", model="openai/gpt-4o-mini")
+print(response["response"])
+```
+
+</details>
+
 <details><summary>Straitly</summary>
 
 Set `STRAITLY_API_KEY` and use `provider="straitly"` with a model ID from Straitly's public model list (`GET https://api.straitly.ai/v1/models`, no key needed), for example `deepseek/deepseek-v4-1-flash-1017` (default), `claude-sonnet-5-5`, `gpt-6.1-sol` or `gemini-4-argon`. Requests go to the OpenAI-compatible Base URL `https://api.straitly.ai/v1`; set `STRAITLY_API_URL` to override it. Usage is billed per token; keys are created on the [API keys page](https://straitly.ai/app/keys). See the [docs](https://straitly.ai/docs/quickstart).

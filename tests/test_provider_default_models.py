@@ -14,6 +14,7 @@ PROVIDER_DEFAULTS = [
     ("worldrouter", "claude-opus-5-5:value-lite"),
     ("atlara", "DeepSeek-V4.1-Flash"),
     ("impactrelay", "gpt-6.1-sol"),
+    ("infron", "openai/gpt-4o-mini"),
     ("straitly", "deepseek/deepseek-v4-1-flash-1017"),
 ]
 
