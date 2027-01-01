@@ -235,19 +235,18 @@ class KnowledgeStore:
                     parts.append(f"Sheet: {name}\n{df.to_string(index=False)}")
                 return "\n\n".join(parts)
             if ext == ".csv":
-                import pandas as pd
-                df = pd.read_csv(file_path)
-                return df.to_string(index=False)
+                from npcpy.data.load import load_csv
+
+                return load_csv(file_path).to_string(index=False)
             if ext == ".html" or ext == ".htm":
-                from bs4 import BeautifulSoup
-                with open(file_path, "r", encoding="utf-8") as f:
-                    soup = BeautifulSoup(f, "html.parser")
-                return soup.get_text(separator="\n", strip=True)
+                from npcpy.data.load import load_html
+
+                return load_html(file_path)
             if ext == ".json":
                 import json
-                with open(file_path, "r", encoding="utf-8") as f:
-                    obj = json.load(f)
-                return json.dumps(obj, indent=2, ensure_ascii=False)
+                from npcpy.data.load import load_json
+
+                return json.dumps(load_json(file_path), indent=2, ensure_ascii=False)
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 return f.read()
         except Exception:
