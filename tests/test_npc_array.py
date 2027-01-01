@@ -257,10 +257,11 @@ def test_fit_model_sklearn():
     y = np.array([0, 0, 0, 1, 1, 1])
 
     model = RandomForestClassifier(n_estimators=5)
-    fitted = fit_model(model, X, y)
+    fitted = fit_model(X, y, model)
 
     assert fitted is not None
-    print(f"Fitted model: {fitted}")
+    assert fitted['model'] is not None
+    print(f"Fitted model: {fitted['model']}")
 
 
 def test_predict_model_sklearn():
@@ -272,12 +273,12 @@ def test_predict_model_sklearn():
     X_test = np.array([[2, 3], [6, 7]])
 
     model = RandomForestClassifier(n_estimators=5)
-    fitted = fit_model(model, X_train, y_train)
-    predictions = predict_model(fitted, X_test)
+    fitted = fit_model(X_train, y_train, model)
+    predictions = predict_model(X_test, fitted['model'])
 
     assert predictions is not None
-    assert len(predictions) == 2
-    print(f"Predictions: {predictions}")
+    assert len(predictions['predictions']) == 2
+    print(f"Predictions: {predictions['predictions']}")
 
 
 def test_score_model_sklearn():
@@ -288,12 +289,12 @@ def test_score_model_sklearn():
     y = np.array([0, 0, 0, 1, 1, 1])
 
     model = RandomForestClassifier(n_estimators=5)
-    fitted = fit_model(model, X, y)
+    fitted = fit_model(X, y, model)
 
-    scores = score_model(fitted, X, y, metrics=["accuracy", "f1"])
+    scores = score_model(X, y, fitted['model'], metrics=["accuracy", "f1"])
 
-    assert "accuracy" in scores
-    print(f"Scores: {scores}")
+    assert "accuracy" in scores['scores']
+    print(f"Scores: {scores['scores']}")
 
 
 def test_ensemble_predict():
@@ -307,16 +308,16 @@ def test_ensemble_predict():
     X_test = np.array([[2, 3], [8, 9]])
 
     models = [
-        fit_model(RandomForestClassifier(n_estimators=5), X_train, y_train),
-        fit_model(LogisticRegression(), X_train, y_train),
-        fit_model(DecisionTreeClassifier(), X_train, y_train)
+        fit_model(X_train, y_train, RandomForestClassifier(n_estimators=5))['model'],
+        fit_model(X_train, y_train, LogisticRegression())['model'],
+        fit_model(X_train, y_train, DecisionTreeClassifier())['model']
     ]
 
-    predictions = ensemble_predict(models, X_test, method="vote")
+    predictions = ensemble_predict(X_test, models, method="vote")
 
     assert predictions is not None
-    assert len(predictions) == 2
-    print(f"Ensemble predictions: {predictions}")
+    assert len(predictions['predictions']) == 2
+    print(f"Ensemble predictions: {predictions['predictions']}")
 
 
 def test_fit_model_with_matrix():
@@ -327,8 +328,8 @@ def test_fit_model_with_matrix():
     y = np.array([0, 0, 0, 1, 1, 1])
 
     results = fit_model(
-        RandomForestClassifier(),
         X, y,
+        model=RandomForestClassifier(),
         matrix={
             "n_estimators": [5, 10],
             "max_depth": [2, 3]
@@ -337,7 +338,8 @@ def test_fit_model_with_matrix():
 
     # 2x2 = 4 fitted models
     assert results is not None
-    print(f"Grid search results: {len(results) if isinstance(results, list) else 1} models fitted")
+    assert len(results['models']) == 4
+    print(f"Grid search results: {len(results['models'])} models fitted")
 
 
 # =============================================================================

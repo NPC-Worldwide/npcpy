@@ -27,7 +27,6 @@ from typing import (
     TYPE_CHECKING, Literal, Sequence
 )
 from enum import Enum
-from numbers import Number
 import numpy as np
 
 if TYPE_CHECKING:
@@ -303,6 +302,28 @@ class NPCArray:
             ... )
             >>> arr.shape
         """
+        # Normalize plural key aliases so callers can pass either form.
+        # e.g. models=[...] -> model=[...], providers=[...] -> provider=[...],
+        # temperatures=[...] -> temperature=[...]
+        aliases = {
+            'models': 'model',
+            'providers': 'provider',
+            'temperatures': 'temperature',
+        }
+        param_ranges = dict(param_ranges)
+        for plural, singular in aliases.items():
+            if plural in param_ranges:
+                if singular not in param_ranges:
+                    param_ranges[singular] = param_ranges.pop(plural)
+                else:
+                    del param_ranges[plural]
+
+        # Wrap scalar values in lists so itertools.product sees ranges.
+        param_ranges = {
+            k: (v if isinstance(v, (list, tuple)) else [v])
+            for k, v in param_ranges.items()
+        }
+
         keys = list(param_ranges.keys())
         values = [param_ranges[k] for k in keys]
 
@@ -311,7 +332,10 @@ class NPCArray:
             config = dict(zip(keys, combo))
             model = config.pop('model', None)
             if not model:
-                raise ValueError("No model specified in ModelSpec config.")
+                raise ValueError(
+                    "No model specified in ModelSpec config. "
+                    "Pass model=[...] (or models=[...])."
+                )
             provider = config.pop('provider', None)
             specs.append(ModelSpec(
                 model_type="llm",
@@ -718,13 +742,8 @@ class LazyResult:
         return self.reduce('consensus', axis=axis, model=model)
 
     def variance(self) -> 'LazyResult':
-        """
-        Measure how much the models disagree on each prompt.
-
-        Returns one number per prompt: 0 when all models use the same words,
-        1 when they have no word in common.
-        """
-        return self.reduce(_compute_response_variance, axis=0)
+        """Compute variance/disagreement across models"""
+        return self.map(_compute_response_variance)
 
     def argmax(self, scores: List[float]) -> 'LazyResult':
         """Select responses corresponding to max scores"""
@@ -824,18 +843,24 @@ class GraphExecutor:
             if id(node) in self._cache:
                 continue
 
-            result = node.result
-            if result is None:
-                parent_results = [self._cache.get(id(p)) for p in node.parents]
-                result = self._execute_node(node, specs, prompts, parent_results)
+            parent_results = [self._cache.get(id(p)) for p in node.parents]
+
+            # A node's input specs come from its parent result (fitted models,
+            # evolved population, etc.), not from the original array.
+            node_specs = specs
+            for parent_result in parent_results:
+                if parent_result is not None and hasattr(parent_result, 'model_specs'):
+                    node_specs = parent_result.model_specs
+                    break
+
+            result = self._execute_node(node, node_specs, prompts, parent_results)
+            self._cache[id(node)] = result
 
             if node.op_type in (OpType.FIT, OpType.EVOLVE):
                 # The steps after this one work with the new models. Keep them, so that
                 # another collect() doesn't fit again or evolve a different population.
                 node.result = result
                 specs = result.model_specs
-
-            self._cache[id(node)] = result
 
         return self._cache[id(root)]
 
@@ -1099,7 +1124,7 @@ class GraphExecutor:
             scores = node.params.get("scores", [])
             reduced = self._reduce_best(data, scores, axis)
         elif callable(method):
-            reduced = _apply_along_axis(method, axis, data)
+            reduced = np.apply_along_axis(method, axis, data)
         else:
             raise ValueError(f"Unknown reduce method: {method}")
 
@@ -1118,14 +1143,14 @@ class GraphExecutor:
             counter = Counter(arr)
             return counter.most_common(1)[0][0] if counter else None
 
-        return _apply_along_axis(vote_fn, axis, data)
+        return np.apply_along_axis(vote_fn, axis, data)
 
     def _reduce_concat(self, data: np.ndarray, axis: int) -> np.ndarray:
         """Concatenate strings"""
         def concat_fn(arr):
             return "\n---\n".join(str(x) for x in arr)
 
-        return _apply_along_axis(concat_fn, axis, data)
+        return np.apply_along_axis(concat_fn, axis, data)
 
     def _reduce_consensus(self, data: np.ndarray, axis: int, params: Dict) -> np.ndarray:
         """LLM-based consensus"""
@@ -1142,7 +1167,7 @@ class GraphExecutor:
             response = get_llm_response(prompt, model=model, provider=provider)
             return response.get("response", "")
 
-        return _apply_along_axis(consensus_fn, axis, data)
+        return np.apply_along_axis(consensus_fn, axis, data)
 
     def _reduce_best(self, data: np.ndarray, scores: List[float], axis: int) -> np.ndarray:
         """Select best by score"""
@@ -1264,20 +1289,18 @@ class GraphExecutor:
             metadata={"operation": "jinx", "jinx_name": jinx_name, **inputs}
         )
 
-def _apply_along_axis(fn: Callable, axis: int, data: np.ndarray) -> np.ndarray:
-    """Like np.apply_along_axis, but without cutting off results.
+def _compute_response_variance(responses: List[str]) -> float:
+    """Compute semantic variance across responses"""
+    if not responses:
+        return 0.0
 
-    np.apply_along_axis uses the dtype of the first result for all of them, so a
-    longer string loses its end and a float after an int loses its decimals.
-    """
-    reduced = np.apply_along_axis(lambda arr: np.array(fn(arr), dtype=object), axis, data)
-    if all(isinstance(value, Number) for value in reduced.flat):
-        return np.array(reduced.tolist())
-    return reduced
-
-def _compute_response_variance(responses: Sequence[Any]) -> float:
-    """Compute variance across responses from the words they have in common"""
-    word_sets = [set(str(r).lower().split()) for r in responses]
+    lengths = [len(r) for r in responses]
+    all_words = set()
+    word_sets = []
+    for r in responses:
+        words = set(str(r).lower().split())
+        word_sets.append(words)
+        all_words.update(words)
 
     if len(word_sets) < 2:
         return 0.0
@@ -1309,10 +1332,6 @@ def npc_udf(
         input_col: Polars column expression for input
         **kwargs: Additional operation params
 
-    Returns:
-        Expression with one string per row, or one list of strings (an item for each
-        model) if model_array has several models. Null rows stay null.
-
     Example:
         >>> result = df.with_columns(
         ...     npc_udf('infer', models, pl.col('text')).alias('response')
@@ -1323,14 +1342,8 @@ def npc_udf(
     except ImportError:
         raise ImportError("Polars required for npc_udf. Install with: pip install polars")
 
-    several_models = len(model_array) > 1
-    return_dtype = pl.List(pl.Utf8) if several_models else pl.Utf8
-
     def apply_fn(inputs: pl.Series) -> pl.Series:
-        rows = inputs.to_list()
-        input_list = [row for row in rows if row is not None]
-        if not input_list:
-            return pl.Series([None] * len(rows), dtype=return_dtype)
+        input_list = inputs.to_list()
 
         if operation == "infer":
             result = model_array.infer(input_list, **kwargs).compute()
@@ -1341,14 +1354,10 @@ def npc_udf(
         else:
             raise ValueError(f"Unknown operation: {operation}")
 
-        output = iter(result.data.T.tolist() if several_models else result.flatten())
-        return pl.Series(
-            [None if row is None else next(output) for row in rows],
-            dtype=return_dtype,
-            strict=False,
-        )
+        output = result.flatten() if result.shape[0] == 1 else result.data[:, 0].tolist()
+        return pl.Series(output)
 
-    return input_col.map_batches(apply_fn, return_dtype=return_dtype)
+    return input_col.map_elements(apply_fn, return_dtype=pl.Utf8)
 
 def register_polars_namespace():
     """
