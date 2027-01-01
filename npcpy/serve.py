@@ -2773,7 +2773,10 @@ def finetune_instruction():
                     instruction_finetune_jobs[job_id]['model_path'] = adapter_path
                 else:
                     instruction_finetune_jobs[job_id]['status'] = 'error'
-                    instruction_finetune_jobs[job_id]['error_msg'] = 'Not enough valid preference pairs for DPO training'
+                    instruction_finetune_jobs[job_id]['error_msg'] = (
+                        'Not enough valid preference pairs for DPO training. A pair needs two different '
+                        f'outputs for the same input, with rewards at least {config.min_reward_gap} apart.'
+                    )
                 instruction_finetune_jobs[job_id]['end_time'] = datetime.datetime.now().isoformat()
                 print(f"🎓 Job {job_id}: DPO complete! Adapter saved to: {adapter_path}")
             elif strategy == 'memory_classifier':
