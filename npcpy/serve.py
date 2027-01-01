@@ -102,7 +102,7 @@ from npcpy.llm_funcs import (
 )
 from npcpy.gen.embeddings import get_embeddings
 from npcpy.gen.response import get_model_context_window
-from npcpy.image_providers.discovery import discover_all
+from npcpy.gen.image_gen import discover_all
 from termcolor import cprint
 from npcpy.tools import auto_tools
 from npcpy.streaming import (
@@ -4081,7 +4081,7 @@ def _get_finetuned_models_internal(current_path=None):
 def get_available_image_models(current_path=None):
     """
     Retrieves available image generation models via the extensible
-    ``npcpy.image_providers`` registry, plus project-specific overrides.
+    ``npcpy.gen.image_gen`` registry, plus project-specific overrides.
     """
     if current_path:
         load_project_env(current_path)
@@ -4100,7 +4100,7 @@ def get_available_image_models(current_path=None):
 
     # Add locally cached HuggingFace diffusers models and fine-tuned models.
     try:
-        from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
+        from npcpy.gen.image_gen import _scan_hf_diffusers_cache
         all_image_models.extend(_scan_hf_diffusers_cache())
     except Exception as e:
         print(f"Warning: local diffusers cache lookup failed: {e}")
@@ -4779,7 +4779,7 @@ def diffusers_download_api():
     if not repo_id:
         return jsonify({"error": "repo_id required"}), 400
 
-    from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
+    from npcpy.gen.image_gen import _scan_hf_diffusers_cache
     cached = [m for m in _scan_hf_diffusers_cache() if m["value"] == repo_id]
     if cached:
         return jsonify({"job_id": None, "status": "cached", "repo_id": repo_id, "message": "Model already cached."})
@@ -4820,7 +4820,7 @@ def diffusers_download_status_api():
 
 @app.route('/api/diffusers/cached', methods=['GET'])
 def diffusers_cached_api():
-    from npcpy.image_providers.discovery import _scan_hf_diffusers_cache
+    from npcpy.gen.image_gen import _scan_hf_diffusers_cache
     return jsonify({"models": _scan_hf_diffusers_cache(), "error": None})
 
 @app.route("/api/generate_video", methods=["POST"])
