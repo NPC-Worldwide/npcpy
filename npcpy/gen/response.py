@@ -5,6 +5,7 @@ from npcpy.npc_sysenv import (
     get_system_message, lookup_provider, render_markdown, MINIMAX_MODELS,
     INFER_DEFAULT_MODEL, NODECODE_DEFAULT_MODEL, AIRUB_DEFAULT_MODEL, HOPSCOTCH_DEFAULT_MODEL,
     HARYAI_DEFAULT_MODEL,
+    resolve_infron_settings,
     resolve_kunavo_settings, resolve_bf16_settings,
     resolve_flatkey_settings,
     resolve_opendesign_settings, resolve_scrokroad_settings,
@@ -2685,6 +2686,14 @@ def get_litellm_response(
         model = HOPSCOTCH_DEFAULT_MODEL
     if not model and provider == "haryai":
         model = HARYAI_DEFAULT_MODEL
+    if provider == "infron":
+        model, api_url, api_key = resolve_infron_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("Infron requires INFRON_API_KEY or an explicit api_key.")
+        # LiteLLM consumes the first prefix. Infron still needs the vendor
+        # portion of e.g. openai/gpt-4o-mini in the outbound JSON.
+        model = f"openai/{model}"
+        provider = "openai"
     if provider == "kunavo":
         model, api_url, api_key = resolve_kunavo_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():

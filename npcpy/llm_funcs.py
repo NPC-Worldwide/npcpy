@@ -29,6 +29,7 @@ from npcpy.npc_sysenv import (
     AIRUB_DEFAULT_MODEL,
     HOPSCOTCH_DEFAULT_MODEL,
     HARYAI_DEFAULT_MODEL,
+    resolve_infron_settings,
     resolve_kunavo_settings,
     resolve_bf16_settings,
     resolve_flatkey_settings,
@@ -220,6 +221,22 @@ def resolve_model_provider(
             p = team.provider
     else:
         pass
+    if provider == "infron" or (provider is None and p == "infron"):
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "infron":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        model, api_url, api_key = resolve_infron_settings(model, api_url, api_key)
+        return model, "infron", api_url, api_key
+
+    # Do not inherit Infron credentials when another provider is selected.
+    if p == "infron":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "infron":
+        npc = None
+    if getattr(team, "provider", None) == "infron":
+        team = None
     if provider == "kunavo" or (provider is None and p == "kunavo"):
         # An explicit provider can differ from the NPC or team's usual provider.
         for source in (npc, team):

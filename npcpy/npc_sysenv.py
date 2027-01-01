@@ -24,6 +24,7 @@ LLMTR_DEFAULT_MODEL = "qwen/qwen3.8-flash"
 MORSE_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 WORLDROUTER_DEFAULT_MODEL = "claude-opus-5-5:value-lite"
 IMPACTRELAY_DEFAULT_MODEL = "gpt-6.1-sol"
+INFRON_DEFAULT_MODEL = "openai/gpt-4o-mini"
 STRAITLY_DEFAULT_MODEL = "deepseek/deepseek-v4-1-flash-1017"
 ATLARA_DEFAULT_MODEL = "DeepSeek-V4.1-Flash"
 INFER_DEFAULT_MODEL = "infer/gpt-6.2-sol:low-cost"
@@ -68,6 +69,15 @@ _PROVIDER_FALLBACK_MODELS = {
         "nodecode-decide-v1",
     },
 }
+
+
+def resolve_infron_settings(model=None, api_url=None, api_key=None):
+    """Keep the vendor-qualified model ID intact until the LiteLLM call."""
+    return (
+        model or INFRON_DEFAULT_MODEL,
+        api_url or os.environ.get("INFRON_API_URL") or "https://llm.onerouter.pro/v1",
+        api_key or os.environ.get("INFRON_API_KEY"),
+    )
 
 
 def resolve_kunavo_settings(model=None, api_url=None, api_key=None):
