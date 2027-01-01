@@ -18,10 +18,15 @@ def _install_fake_omni_genai(monkeypatch, calls, video_bytes=b"omni-mp4", return
             encoded = base64.b64encode(video_bytes).decode("ascii")
             return SimpleNamespace(output_video=SimpleNamespace(data=encoded))
 
+    class FakeModels:
+        def list(self):
+            return []
+
     class FakeClient:
         def __init__(self, api_key=None):
             calls["api_key"] = api_key
             self.interactions = FakeInteractions()
+            self.models = FakeModels()
 
     genai_module = ModuleType("google.genai")
     genai_module.Client = FakeClient
@@ -119,6 +124,9 @@ def test_gen_video_gemini_defaults_to_omni(monkeypatch, tmp_path):
 
 
 def test_serve_video_models_and_generate_video_default_to_omni(monkeypatch, tmp_path):
+    calls = {}
+    _install_fake_omni_genai(monkeypatch, calls)
+    monkeypatch.setenv("GEMINI_API_KEY", "env-key")
     from npcpy import serve
 
     client = serve.app.test_client()

@@ -6,10 +6,9 @@ try:
     import torch
     from transformers import (
         AutoModelForCausalLM,
-        AutoTokenizer,
-        TrainingArguments
+        AutoTokenizer
     )
-    from trl import SFTTrainer
+    from trl import SFTConfig, SFTTrainer
     from peft import LoraConfig
 except Exception:
     Dataset = None
@@ -17,7 +16,7 @@ except Exception:
     torch = None
     AutoModelForCausalLM = None
     AutoTokenizer = None
-    TrainingArguments = None
+    SFTConfig = None
     SFTTrainer = None
 
 try:
@@ -184,7 +183,14 @@ def _run_usft_torch(
     if config.device == "cuda" and torch is not None:
         use_bf16 = torch.cuda.is_available()
 
-    training_args = TrainingArguments(
+    # TRL 0.16 renamed max_seq_length to max_length.
+    length_field = (
+        "max_length"
+        if "max_length" in SFTConfig.__dataclass_fields__
+        else "max_seq_length"
+    )
+
+    training_args = SFTConfig(
         output_dir=config.output_model_path,
         num_train_epochs=config.num_train_epochs,
         per_device_train_batch_size=config.per_device_train_batch_size,
@@ -197,16 +203,16 @@ def _run_usft_torch(
         lr_scheduler_type=config.lr_scheduler_type,
         save_steps=config.save_steps,
         weight_decay=config.weight_decay,
-        no_cuda=(config.device == "cpu"),
+        use_cpu=(config.device == "cpu"),
+        dataset_text_field="text",
+        **{length_field: config.max_length},
     )
 
     trainer = SFTTrainer(
         model=model,
         train_dataset=dataset,
         peft_config=peft_config,
-        args=training_args,
-        max_seq_length=config.max_length,
-        dataset_text_field="text"
+        args=training_args
     )
 
     print(f"Starting USFT on {len(dataset)} texts (device={config.device})")

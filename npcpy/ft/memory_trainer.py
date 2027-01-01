@@ -111,8 +111,7 @@ try:
                 per_device_eval_batch_size=4,
                 warmup_steps=100,
                 weight_decay=0.01,
-                logging_dir='./logs',
-                evaluation_strategy="epoch",
+                eval_strategy="epoch",
                 save_strategy="epoch",
                 load_best_model_at_end=True,
             )

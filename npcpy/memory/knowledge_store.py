@@ -235,19 +235,18 @@ class KnowledgeStore:
                     parts.append(f"Sheet: {name}\n{df.to_string(index=False)}")
                 return "\n\n".join(parts)
             if ext == ".csv":
-                import pandas as pd
-                df = pd.read_csv(file_path)
-                return df.to_string(index=False)
+                from npcpy.data.load import load_csv
+
+                return load_csv(file_path).to_string(index=False)
             if ext == ".html" or ext == ".htm":
-                from bs4 import BeautifulSoup
-                with open(file_path, "r", encoding="utf-8") as f:
-                    soup = BeautifulSoup(f, "html.parser")
-                return soup.get_text(separator="\n", strip=True)
+                from npcpy.data.load import load_html
+
+                return load_html(file_path)
             if ext == ".json":
                 import json
-                with open(file_path, "r", encoding="utf-8") as f:
-                    obj = json.load(f)
-                return json.dumps(obj, indent=2, ensure_ascii=False)
+                from npcpy.data.load import load_json
+
+                return json.dumps(load_json(file_path), indent=2, ensure_ascii=False)
             with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 return f.read()
         except Exception:
@@ -321,9 +320,9 @@ class KnowledgeStore:
     ) -> Dict[str, Any]:
         """Walk this store's directory, extract text from files, create memories.
 
-        A ``.knowledge.yaml`` is created/updated in EACH directory that contains
-        analyzed files.  Per-file state is tracked per-store so unchanged files are
-        skipped.  Files whose content hasn't meaningfully changed are marked as
+        Each directory containing analyzed files gets a store with the configured
+        filename (default ``.knowledge.yaml``). Per-store scan history lets us skip
+        unchanged files. Files whose content hasn't meaningfully changed are marked as
         noise and skipped until they change again.
 
         Facts are extracted via LLM on each file as it is processed.
@@ -367,6 +366,7 @@ class KnowledgeStore:
             stores_touched: set = set()
 
             max_bytes = max_file_size_mb * 1024 * 1024
+            store_name = os.path.basename(self.file_path)
             for root, dirs, files in os.walk(self.directory):
                 dirs[:] = [
                     d for d in dirs
@@ -377,7 +377,7 @@ class KnowledgeStore:
                 ]
 
                 for fname in files:
-                    if fname.startswith(".") or fname == self.filename:
+                    if fname.startswith(".") or fname == store_name:
                         continue
                     ext = os.path.splitext(fname)[1].lower()
                     if ext not in include_extensions:
@@ -405,7 +405,7 @@ class KnowledgeStore:
                     mtime = stat.st_mtime
                     fhash = self._file_hash(fpath)
 
-                    sub_store = KnowledgeStore(root)
+                    sub_store = self if root == self.directory else KnowledgeStore(root, filename=store_name)
                     store_rel_path = os.path.relpath(fpath, root)
 
                     prev = sub_store.load()["scanned_files"].get(store_rel_path, {})
@@ -515,10 +515,9 @@ class KnowledgeStore:
         }
 
     def get_links_for_memory(self, mem_id: str) -> Dict[str, List[Dict[str, Any]]]:
-        data = self.load()
         out = []
         inn = []
-        for link in data.get("knowledge", []):
+        for link in self.get_all_links():
             if link.get("from") == mem_id:
                 out.append(link)
             if link.get("to") == mem_id:

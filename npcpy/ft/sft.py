@@ -272,7 +272,7 @@ def _run_sft_torch(
         lr_scheduler_type=config.lr_scheduler_type,
         save_steps=config.save_steps,
         weight_decay=config.weight_decay,
-        no_cuda=(config.device == "cpu"),
+        use_cpu=(config.device == "cpu"),
     )
 
     def formatting_func(example):
