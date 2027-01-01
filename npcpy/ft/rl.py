@@ -213,34 +213,43 @@ def create_preference_pairs(
 
     df = df.sort_values('reward', ascending=False)
 
-    top_quantile = df['reward'].quantile(
-        0.8,
-        interpolation='higher'
-    )
-    low_quantile = df['reward'].quantile(
-        0.2,
-        interpolation='lower'
-    )
-
-    high_traces = df[df['reward'] >= top_quantile]
-    low_traces = df[df['reward'] <= low_quantile]
-
     pairs = []
 
-    for _, high_trace in high_traces.iterrows():
-        for _, low_trace in low_traces.iterrows():
-            reward_gap = (
-                high_trace['reward'] - low_trace['reward']
-            )
+    # A pair compares two answers to the same prompt.
+    for prompt, group in df.groupby(df['task_prompt'].map(str), sort=False):
+        top_quantile = group['reward'].quantile(
+            0.8,
+            interpolation='higher'
+        )
+        low_quantile = group['reward'].quantile(
+            0.2,
+            interpolation='lower'
+        )
 
-            if reward_gap >= min_reward_gap:
-                pairs.append({
-                    "prompt": str(high_trace['task_prompt']),
-                    "chosen": str(high_trace['final_output']),
-                    "rejected": str(low_trace['final_output'])
-                })
+        high_traces = group[group['reward'] >= top_quantile]
+        low_traces = group[group['reward'] <= low_quantile]
 
-    if len(pairs) < 5:
+        for _, high_trace in high_traces.iterrows():
+            for _, low_trace in low_traces.iterrows():
+                reward_gap = (
+                    high_trace['reward'] - low_trace['reward']
+                )
+                chosen = str(high_trace['final_output'])
+                rejected = str(low_trace['final_output'])
+
+                if reward_gap >= min_reward_gap and chosen != rejected:
+                    pairs.append({
+                        "prompt": prompt,
+                        "chosen": chosen,
+                        "rejected": rejected
+                    })
+
+    if not pairs:
+        print(
+            "No pairs found. A pair needs two different answers to the same "
+            f"prompt, with rewards at least {min_reward_gap} apart."
+        )
+    elif len(pairs) < 5:
         print(f"Warning: Only {len(pairs)} pairs found. May overfit.")
 
     return Dataset.from_list(pairs)

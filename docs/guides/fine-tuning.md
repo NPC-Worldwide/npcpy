@@ -187,11 +187,18 @@ tasks = [
     {"prompt": "Solve 100/4", "expected": "25"},
 ]
 
-# Create agents to collect traces from
+# Create agents to collect traces from. Use at least two, so that every task
+# gets several answers to compare.
 agents = [
     NPC(
         name="mathbot",
         primary_directive="Be concise. Provide only the numeric answer.",
+        model="qwen3:0.6b",
+        provider="ollama",
+    ),
+    NPC(
+        name="explainer",
+        primary_directive="Explain your steps, then give the answer.",
         model="qwen3:0.6b",
         provider="ollama",
     ),
@@ -210,7 +217,7 @@ adapter_path = run_rl_training(tasks, agents, reward_fn)
 The pipeline works in three stages:
 
 1. **Trace collection** -- each agent executes each task and the reward function scores the result. Traces are saved to a CSV file with a timestamp.
-2. **Preference pair creation** -- traces are split into high-reward and low-reward groups. Pairs are formed where the reward gap exceeds a configurable threshold (`min_reward_gap`, default 0.4).
+2. **Preference pair creation** -- the traces of each prompt are split into high-reward and low-reward groups. Pairs are formed between two different answers to the same prompt where the reward gap reaches a configurable threshold (`min_reward_gap`, default 0.4). A prompt with only one trace gives no pair.
 3. **DPO training** -- a LoRA adapter is trained on the preference pairs using TRL's `DPOTrainer`.
 
 You can also run the stages separately for more control:
