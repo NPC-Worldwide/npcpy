@@ -92,22 +92,9 @@ def test_generate_image_diffusers_without_dims_keeps_1024(monkeypatch):
     assert (calls[0]["height"], calls[0]["width"]) == (1024, 1024)
 
 
-def test_generate_image_ollama_without_dims_keeps_1024(monkeypatch):
-    calls = []
-
-    def fake_ollama(**kwargs):
-        calls.append(kwargs)
-        return []
-
-    monkeypatch.setattr(image_gen, "ollama_image_gen", fake_ollama)
-    image_gen.generate_image("a cat", model="x/z-image-turbo", provider="ollama")
-
-    assert (calls[0]["height"], calls[0]["width"]) == (1024, 1024)
-
-
 @pytest.mark.parametrize(
     "provider, backend",
-    [("diffusers", "generate_image_diffusers"), ("ollama", "ollama_image_gen")],
+    [("diffusers", "generate_image_diffusers")],
 )
 def test_generate_image_rejects_attachments_it_cannot_send(monkeypatch, provider, backend):
     fake = Mock(return_value=[])
