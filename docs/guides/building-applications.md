@@ -406,6 +406,39 @@ mcp_servers:
 
 [Health Vietnam](https://github.com/healthvietnam/healthvietnam.com) exposes 12 read-only tools (`search_medical_guides`, `get_clinical_methodology`, `recommend_clinical_tools`, `calculate_health_metric`, `search_medical_directory`, and more) for multilingual medical guides and WHO Asia-Pacific clinical reference calculators (`CC BY 4.0`, informational reference only — do not pass PHI/PII). See `examples/health_vietnam_mcp_example.py` for attaching it to a single `ToolAgent` in Python.
 
+#### Test a remote tool without a model
+
+Use `MCPClientNPC` to check a connection and call one tool before adding the server to a team. Set `transport` explicitly because a URL alone selects SSE. This example asks [Bitpont's hosted MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) for the input schema of the Boros markets endpoint. It needs no API key or wallet.
+
+```python
+import json
+
+from npcpy.serve import MCPClientNPC
+
+client = MCPClientNPC(debug=False)
+try:
+    connected = client.connect_sync({
+        "url": "https://www.bitpont.com/api/v1/mcp",
+        "transport": "streamable-http",
+    })
+    if not connected:
+        raise ConnectionError("MCP connection failed")
+
+    get_schema = client.tool_map["bitpont_getToolSchema"]
+    result = get_schema(name="boros.markets")
+    if isinstance(result, dict):
+        raise RuntimeError(result["error"])
+    if getattr(result, "is_error", getattr(result, "isError", False)):
+        raise RuntimeError("The server rejected the schema request")
+
+    schema = json.loads(result.content[0].text)["inputSchema"]
+    print(schema["properties"]["matured"]["enum"])
+finally:
+    client.disconnect_sync()
+```
+
+The result is `['0', '1']`. The `matured` filter takes a string, so use `"1"` to include matured markets. The schema lookup doesn't fetch any market data.
+
 ### npc_team/ Directory Structure
 
 ```

@@ -41,6 +41,7 @@ ANUBIS_ROUTER_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 SIDEHOP_DEFAULT_MODEL = "glm-5.3"
 XINDU_DEFAULT_MODEL = "gpt-6.3-astra"
 VOIGHT_DEFAULT_MODEL = "qwen/qwen3.8-27b"
+QUICKSILVERPRO_DEFAULT_MODEL = "deepseek-v4.1-flash-1214"
 _PROVIDER_FALLBACK_MODELS = {
     "orcarouter": {"orcarouter/auto", "orcarouter/free", "orcarouter/fusion", "orcarouter/fusion-flash", "orcarouter/fusion-mini"},
     "trustedrouter": {
@@ -154,6 +155,15 @@ def resolve_voight_settings(model=None, api_url=None, api_key=None):
         model or VOIGHT_DEFAULT_MODEL,
         api_url or os.environ.get("VOIGHT_API_URL") or "https://gateway.voight.xyz/v1",
         api_key or os.environ.get("VOIGHT_API_KEY"),
+    )
+
+
+def resolve_quicksilverpro_settings(model=None, api_url=None, api_key=None):
+    """Keep the direct LiteLLM entry point and the NPC resolver in sync."""
+    return (
+        model or QUICKSILVERPRO_DEFAULT_MODEL,
+        api_url or os.environ.get("QUICKSILVERPRO_API_URL") or "https://api.quicksilverpro.io/v1",
+        api_key or os.environ.get("QUICKSILVERPRO_API_KEY"),
     )
 
 

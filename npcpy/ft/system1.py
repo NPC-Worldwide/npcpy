@@ -394,7 +394,10 @@ def load_system1(path: str, device: str = None) -> System1Predictor:
     if os.path.isdir(encoder_path):
         encoder_name = encoder_path
     effective_device = device if device is not None else meta.get("device", "cpu")
-    encoders = {name: _get_sentence_transformer_encoder(encoder_name, effective_device) for name in classifiers}
+    # Share one encoder across all questions -- creating N identical encoders
+    # is expensive and offers no benefit.
+    shared_encoder = _get_sentence_transformer_encoder(encoder_name, effective_device)
+    encoders = {name: shared_encoder for name in classifiers}
 
     config = System1Config(
         encoder_name=encoder_name,

@@ -77,15 +77,15 @@ def test_gen_video_gemini_failure_is_raised(monkeypatch, tmp_path):
     calls = {}
     _mock_diffusers_stack(monkeypatch, calls)
 
-    def fail_veo3(**kwargs):
-        raise RuntimeError("veo unavailable")
+    def fail_gemini(**kwargs):
+        raise RuntimeError("gemini unavailable")
 
-    monkeypatch.setattr(llm_funcs, "generate_video_veo3", fail_veo3)
+    monkeypatch.setattr(llm_funcs, "generate_video_gemini", fail_gemini)
 
-    with pytest.raises(RuntimeError, match="veo unavailable"):
+    with pytest.raises(RuntimeError, match="gemini unavailable"):
         llm_funcs.gen_video(
             prompt="a cat jumping",
-            model="veo-3.1-generate-preview",
+            model="gemini-omni-1.2-flash",
             provider="gemini",
             output_path=str(tmp_path / "out.mp4"),
         )

@@ -13,6 +13,7 @@ from npcpy.npc_sysenv import (
     resolve_sidehop_settings,
     resolve_xindu_settings,
     resolve_voight_settings,
+    resolve_quicksilverpro_settings,
 )
 import base64
 import json
@@ -2732,6 +2733,11 @@ def get_litellm_response(
         model, api_url, api_key = resolve_voight_settings(model, api_url, api_key)
         if not api_key or not api_key.strip():
             raise ValueError("Voight requires VOIGHT_API_KEY or an explicit api_key.")
+        provider = "openai"
+    if provider == "quicksilverpro":
+        model, api_url, api_key = resolve_quicksilverpro_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("QuickSilver Pro requires QUICKSILVERPRO_API_KEY or an explicit api_key.")
         provider = "openai"
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")

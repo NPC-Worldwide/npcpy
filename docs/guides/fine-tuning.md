@@ -187,11 +187,18 @@ tasks = [
     {"prompt": "Solve 100/4", "expected": "25"},
 ]
 
-# Create agents to collect traces from
+# Create agents to collect traces from. Use at least two, so that every task
+# gets several answers to compare.
 agents = [
     NPC(
         name="mathbot",
         primary_directive="Be concise. Provide only the numeric answer.",
+        model="qwen3:0.6b",
+        provider="ollama",
+    ),
+    NPC(
+        name="explainer",
+        primary_directive="Explain your steps, then give the answer.",
         model="qwen3:0.6b",
         provider="ollama",
     ),
@@ -210,7 +217,7 @@ adapter_path = run_rl_training(tasks, agents, reward_fn)
 The pipeline works in three stages:
 
 1. **Trace collection** -- each agent executes each task and the reward function scores the result. Traces are saved to a CSV file with a timestamp.
-2. **Preference pair creation** -- traces are split into high-reward and low-reward groups. Pairs are formed where the reward gap exceeds a configurable threshold (`min_reward_gap`, default 0.4).
+2. **Preference pair creation** -- the traces of each prompt are split into high-reward and low-reward groups. Pairs are formed between two different answers to the same prompt where the reward gap reaches a configurable threshold (`min_reward_gap`, default 0.4). A prompt with only one trace gives no pair.
 3. **DPO training** -- a LoRA adapter is trained on the preference pairs using TRL's `DPOTrainer`.
 
 You can also run the stages separately for more control:
@@ -317,7 +324,7 @@ for i, gen in enumerate(evolver.history):
 
 ## Model Ensembler / Response Router
 
-The model ensembler implements a System 1 / System 2 routing pattern inspired by dual-process theory. Fast, specialized models handle queries they are confident about (System 1 -- gut reaction), and a full reasoning model handles everything else (System 2 -- deliberate thought).
+The model ensembler implements a **random forest of model decision trees** over sub-patterns, inspired by dual-process theory. Each `ModelGene` is a branch that learns a System 1 trigger (a fast "gut reaction") for its specialization. If a branch fires, its fine-tuned specialist answers. If no branch fires, the router falls back to full System 2 reasoning -- deliberate, classical thinking, just like a human switching from intuition to analysis.
 
 ```python
 from npcpy.ft.model_ensembler import ResponseRouter, create_model_genome
@@ -345,9 +352,11 @@ print(f"Confidence: {result['confidence']}")
 
 ### How Routing Works
 
-1. **System 1 (Fast Path)** -- the router checks if any gene's trigger patterns match the query. If a matching gene has a trained SFT model and its confidence threshold exceeds `fast_threshold`, the response is returned immediately.
-2. **Ensemble** -- if the fast path does not fire, all genes with trained models vote on the answer. If the average confidence exceeds `ensemble_threshold`, the highest-weight response is returned.
-3. **System 2 (Full Reasoning)** -- if neither fast path nor ensemble is confident enough, the query falls through to a full LLM call via `get_llm_response`.
+1. **System 1 (Fast Path)** -- each gene's branch decides whether to fire. The branch can use either a trained `npcpy.ft.system1` predictor (recommended) or legacy substring trigger patterns. The first firing gene with a loaded specialist model whose relevance score exceeds `fast_threshold` answers immediately. Models are loaded once per path and cached across queries.
+2. **Ensemble** -- if the fast path does not fire, every branch whose relevance score exceeds `ensemble_threshold` predicts. The response from the highest-relevance branch is returned, with honest metadata: `agreement` (fraction of firing branches whose answer matches the winner), `n_specialists`, and `weights`. The reported `confidence` is the winner's relevance score.
+3. **System 2 (Full Reasoning)** -- if no branch fires confidently, the query falls through to a full LLM call via `get_llm_response` -- classical, deliberate reasoning.
+
+> Note: the ensemble path is a **selection ensemble** (pick the most confident specialist), not an averaging ensemble. When a gene uses a trained System 1 predictor, the reported `confidence` is a calibrated probability from that predictor. When it uses legacy substring triggers, the confidence is the gene's static `confidence_threshold`. Use `agreement` for a rough measure of specialist consensus.
 
 ### Custom Model Genes
 
@@ -364,6 +373,36 @@ math_gene = ModelGene(
     confidence_threshold=0.85,
 )
 ```
+
+### Training System 1 Routing
+
+You can replace the naive substring triggers with a trained System 1 predictor. The predictor learns per-gene routing questions such as "Should the math specialist handle this query?" from labeled examples:
+
+```python
+from npcpy.ft.model_ensembler import (
+    create_model_genome,
+    train_genome_system1_predictors,
+    ResponseRouter,
+)
+
+genome = create_model_genome(["math", "factual", "code"])
+
+labeled_queries = [
+    {"query": "solve 2+2", "specialization": "math"},
+    {"query": "what is the capital of France", "specialization": "factual"},
+    {"query": "debug this function", "specialization": "code"},
+    # ... more examples per branch
+]
+
+trained_genome = train_genome_system1_predictors(
+    genome, labeled_queries, output_dir="./genome_s1"
+)
+
+router = ResponseRouter(fast_threshold=0.7, ensemble_threshold=0.5)
+result = router.route_query("calculate the derivative of x^2", trained_genome)
+```
+
+`train_genome_system1_predictors` trains one `npcpy.ft.system1` model per gene and attaches it to the genome. The router then uses the trained predictor for fast routing instead of hand-written trigger patterns.
 
 ### Evolving the Router
 

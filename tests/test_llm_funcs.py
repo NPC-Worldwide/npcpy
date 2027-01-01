@@ -2162,6 +2162,7 @@ class TestInferRouting:
         monkeypatch.setenv("STRAITLY_API_KEY", "env-key")
         _, _, url, key = resolve_model_provider(
             model="deepseek/deepseek-v4-1-flash-1017", provider="straitly",
+        )
         monkeypatch.setenv("INFER_API_URL", "https://example.test/v1")
         monkeypatch.setenv("INFER_API_KEY", "env-key")
         _, _, url, key = resolve_model_provider(
