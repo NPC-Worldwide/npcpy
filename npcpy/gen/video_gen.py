@@ -159,50 +159,47 @@ def generate_video_diffusers(
     save_frames_to_video(output.frames, output_path)
     return output_path
 
-def generate_video_veo3(
+def generate_video_gemini(
     prompt: str,
-    model: str, 
-    negative_prompt: str = "",
+    model: str = "gemini-omni-1.2-flash",
     output_path: str = "",
     api_key: str = None,
 ):
     """
-    Generate video using Google's Veo 3 API with synchronized audio.
+    Generate video using Google's Gemini Interactions API.
     """
-    import time
+    import base64
     import os
     from google import genai
-    from google.genai import types
-    if api_key is None:
-        api_key = os.environ.get('GEMINI_API_KEY')
 
-    client = genai.Client(        api_key=api_key)
-    
-    config = types.GenerateVideosConfig()
-    if negative_prompt:
-        config.negative_prompt = negative_prompt
-    
-    operation = client.models.generate_videos(
+    if api_key is None:
+        api_key = os.environ.get("GEMINI_API_KEY")
+
+    client = genai.Client(api_key=api_key)
+    interaction = client.interactions.create(
         model=model,
-        prompt=prompt,
-        config=config,
+        input=prompt,
     )
-    
-    while not operation.done:
-        time.sleep(20)
-        operation = client.operations.get(operation)
-    
-    generated_video = operation.result.generated_videos[0]
-    
+
+    output_video = getattr(interaction, "output_video", None)
+    video_data = getattr(output_video, "data", None)
+    if not video_data:
+        raise RuntimeError("Gemini returned no video data")
+
+    if isinstance(video_data, bytes):
+        video_bytes = video_data
+    else:
+        video_bytes = base64.b64decode(video_data)
+
     from npcpy.npc_sysenv import get_videos_dir
     videos_dir = get_videos_dir()
     os.makedirs(videos_dir, exist_ok=True)
     if output_path == "":
-        output_path = _default_video_path(prompt, "veo3")
-    
-    client.files.download(file=generated_video.video)
-    generated_video.video.save(output_path)
-    
+        output_path = _default_video_path(prompt, "gemini")
+
+    with open(output_path, "wb") as f:
+        f.write(video_bytes)
+
     return output_path
 
 
@@ -320,6 +317,8 @@ VIDEO_PROVIDER_API_KEYS: Dict[str, str | None] = {
 
 
 def _provider_available(provider: str) -> bool:
+    if provider == "gemini":
+        return bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
     env_key = VIDEO_PROVIDER_API_KEYS.get(provider)
     if env_key is None:
         return provider == "diffusers"
@@ -374,6 +373,7 @@ def discover_video_models() -> List[dict]:
 
     # Providers with a documented fixed model id, gated on their API key.
     provider_defaults = [
+        ("gemini", "gemini-omni-1.2-flash", "Gemini Omni 1.2 Flash"),
         ("minimax", "MiniMax-H3", "MiniMax H3"),
         ("loopling", "seedance-2.6-flash", "Seedance 2.6 Flash"),
     ]

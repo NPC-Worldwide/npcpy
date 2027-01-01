@@ -45,7 +45,12 @@ from npcpy.npc_sysenv import (
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
 from npcpy.gen.decision import decision_request
 from npcpy.gen.image_gen import generate_image
-from npcpy.gen.video_gen import generate_video_diffusers, generate_video_veo3, generate_video_minimax, generate_video_loopling
+from npcpy.gen.video_gen import (
+    generate_video_diffusers,
+    generate_video_gemini,
+    generate_video_minimax,
+    generate_video_loopling,
+)
 
 from datetime import datetime 
 
@@ -124,14 +129,14 @@ def gen_video(
 ):
     """
     Function Description:
-        This function generates a video using either Diffusers or Veo 3 via Gemini API.
+        This function generates a video using Diffusers, Gemini, MiniMax, or loopling.
     Args:
         prompt (str): The prompt for generating the video.
     Keyword Args:
         model (str): The model to use for generating the video. Required for diffusers.
-        provider (str): The provider to use for generating the video (gemini for Veo 3).
+        provider (str): The provider to use for generating the video.
         device (str): The device to run the model on ('cpu' or 'cuda').
-        negative_prompt (str): What to avoid in the video (Veo 3 only).
+        negative_prompt (str): Deprecated; ignored by Gemini video generation.
     Returns:
         dict: Response with output path and messages.
     """
@@ -155,10 +160,9 @@ def gen_video(
         return {"output": f"Video generated at {output_path}", "messages": messages}
 
     if provider == "gemini":
-        output_path = generate_video_veo3(
+        output_path = generate_video_gemini(
             prompt=prompt,
-            model=model,
-            negative_prompt=negative_prompt,
+            model=model or "gemini-omni-1.2-flash",
             output_path=output_path,
             api_key=api_key,
         )
