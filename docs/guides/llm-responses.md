@@ -193,6 +193,7 @@ AirLLM loads and processes model layers sequentially, allowing you to run models
 
 | Provider | Example Model | Notes |
 |----------|--------------|-------|
+| `aiapi-network` | `deepseek-v4.1-flash` | [AI API (aiapi.network)](https://docs.aiapi.network/quickstart) prepaid OpenAI-compatible API for models from several labs under plain IDs (`GET https://api.aiapi.network/v1/models` with your key lists them); requires `AI_API_KEY`, optional `AIAPI_NETWORK_API_URL` override |
 | `aigrow` | `claude-haiku-5.5` | [AIGROW](https://aigrow.gg/ai-api) prepaid OpenAI-compatible API for Claude, GPT, Gemini, Grok, Qwen and Kimi models under plain IDs (`GET https://aigrow.gg/v1/models`); requires `AIGROW_API_KEY`, optional `AIGROW_API_URL` override |
 | `airllm` | `Qwen/Qwen2.5-7B-Instruct` | Layer-by-layer local inference |
 | `airub` | `claude-sonnet-5-5` | [airub](https://airub.ru) OpenAI-compatible API gateway for GPT, Claude, Gemini, Grok and other models under plain IDs (`GET https://api.airub.ru/v1/models` with your key); requires `AIRUB_API_KEY`, optional `AIRUB_API_URL` override |

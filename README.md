@@ -1141,6 +1141,20 @@ model_path = run_sft(X_train, y_train, config=sft_config, format_style="llama")
 
 Works with all major LLM providers through LiteLLM: `airllm`, `anthropic`, `deepseek`, `gemini`, `ollama`, `openai`, `openai-like`, and more.
 
+<details><summary>AI API (aiapi.network)</summary>
+
+Set `AI_API_KEY` and select `provider="aiapi-network"` for chat completions via [AI API (aiapi.network)](https://aiapi.network), a prepaid OpenAI-compatible API for models from several labs. Create a key at https://aiapi.network/keys.
+
+```python
+from npcpy.llm_funcs import get_llm_response
+
+response = get_llm_response("Say hello in one short sentence.", provider="aiapi-network", model="deepseek-v4.1-flash")
+print(response["response"])
+```
+
+The default OpenAI-compatible base URL is `https://api.aiapi.network/v1`; set `AIAPI_NETWORK_API_URL` to override it. Explicit `api_url` and `api_key` arguments take precedence. See the [docs](https://docs.aiapi.network/quickstart) and [models page](https://aiapi.network/models).
+
+</details>
 <details><summary>AIGROW</summary>
 
 Set `AIGROW_API_KEY` and use `provider="aigrow"` with a model ID from AIGROW's public model list (`GET https://aigrow.gg/v1/models`, no key needed, per-token prices included), for example `claude-haiku-5.5`, `gpt-6.2-sol` or `gemini-4-neon`. IDs are plain slugs without a vendor prefix. Requests go to the OpenAI-compatible Base URL `https://aigrow.gg/v1`; set `AIGROW_API_URL` to override it. Usage is prepaid; keys are created in the [AIGROW dashboard](https://aigrow.gg/dashboard/api).

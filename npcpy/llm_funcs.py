@@ -40,6 +40,7 @@ from npcpy.npc_sysenv import (
     resolve_xindu_settings,
     resolve_voight_settings,
     resolve_quicksilverpro_settings,
+    resolve_aiapi_network_settings,
 )
 
 from npcpy.gen.response import get_litellm_response, _strip_json_fence
@@ -391,6 +392,22 @@ def resolve_model_provider(
     if getattr(npc, "provider", None) == "quicksilverpro":
         npc = None
     if getattr(team, "provider", None) == "quicksilverpro":
+        team = None
+    if provider == "aiapi-network" or (provider is None and p == "aiapi-network"):
+        # An explicit provider can differ from the NPC or team's usual provider.
+        for source in (npc, team):
+            if getattr(source, "provider", None) == "aiapi-network":
+                model = model or getattr(source, "model", None)
+                api_url = api_url or getattr(source, "api_url", None)
+                api_key = api_key or getattr(source, "api_key", None)
+        m, a_url, a_key = resolve_aiapi_network_settings(model, api_url, api_key)
+        return m, "aiapi-network", a_url, a_key
+    # Switching away from AI API (aiapi.network) must not carry its key or URL into a different run.
+    if p == "aiapi-network":
+        p, m = provider, model
+    if getattr(npc, "provider", None) == "aiapi-network":
+        npc = None
+    if getattr(team, "provider", None) == "aiapi-network":
         team = None
     if a_url is None and npc is not None and getattr(npc, 'api_url', None) is not None:
         a_url = npc.api_url
