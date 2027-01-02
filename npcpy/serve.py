@@ -1775,7 +1775,7 @@ def knowledge_all_search():
             for store in KnowledgeStore.find_all(d):
                 data = store.load()
                 for mem in data.get('memories', []):
-                    txt = (mem.get("initial_memory", "") + " " + mem.get("final_memory", "")).lower()
+                    txt = ((mem.get("initial_memory") or "") + " " + (mem.get("final_memory") or "")).lower()
                     if q in txt:
                         mem["_directory"] = mem.get('_directory') or store.directory
                         results.append(mem)
