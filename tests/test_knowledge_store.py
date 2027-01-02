@@ -29,6 +29,17 @@ def _statuses(store):
     return {m["id"]: m["status"] for m in store.get_memories()}
 
 
+def test_search_finds_edits_and_original_text_once(tmp_path):
+    store = KnowledgeStore(str(tmp_path))
+    mem_id = store.append_memory(initial_memory="Billing uses Stripe")
+    store.update_memory(mem_id, "human-approved", final_memory="Billing uses Paddle")
+
+    memory = store.get_memories()[0]
+    assert store.search_memories("paddle") == [memory]
+    assert store.search_memories("stripe") == [memory]
+    assert store.search_memories("billing") == [memory]
+
+
 def test_extraction_keeps_changes_made_during_the_model_call(store, monkeypatch):
     def fake_get_facts(text, **kwargs):
         _write_during_model_call(store)
