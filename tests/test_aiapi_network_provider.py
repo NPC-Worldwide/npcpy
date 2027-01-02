@@ -12,6 +12,7 @@ import pytest
 from npcpy.gen import response as response_module
 from npcpy.gen.response import get_litellm_response
 from npcpy.llm_funcs import get_llm_response, resolve_model_provider
+from npcpy.npc_compiler import NPC, Agent, Team
 
 
 @pytest.fixture(autouse=True)
@@ -102,7 +103,7 @@ def test_rejects_missing_or_blank_key_before_completion(monkeypatch, entry, env_
         entry("Hello", provider="aiapi-network", api_key=arg_key)
 
 
-def test_resolves_settings_only_from_matching_providers(monkeypatch):
+def test_saved_connections_are_never_used(monkeypatch):
     monkeypatch.setenv("AIAPI_NETWORK_API_URL", "https://env.example/v1")
     other = SimpleNamespace(provider="openai", model="other", api_key="other", api_url="https://other.example")
     team = SimpleNamespace(
@@ -115,7 +116,7 @@ def test_resolves_settings_only_from_matching_providers(monkeypatch):
         "deepseek-v4.1-flash", "aiapi-network", "https://env.example/v1", "aiapi-network-test"
     )
     assert resolve_model_provider(team=team) == (
-        "glm-5.3-flash", "aiapi-network", "https://team.example/v1", "team"
+        "glm-5.3-flash", "aiapi-network", "https://env.example/v1", "aiapi-network-test"
     )
     assert resolve_model_provider(
         provider="aiapi-network",
@@ -203,3 +204,23 @@ def test_openai_account_settings_are_not_sent(entry, monkeypatch):
     [headers] = sent
     assert headers["authorization"] == "Bearer aiapi-network-test"
     assert not {"openai-organization", "openai-project", "x-other-service"} & headers.keys()
+
+
+@pytest.mark.parametrize("source", ["agent", "team"])
+def test_another_providers_saved_key_is_never_sent(tmp_path, requests_sent, monkeypatch, source):
+    saved = {"provider": "openai", "model": "other", "api_url": "https://other.example/v1", "api_key": "saved-key"}
+    if source == "agent":
+        npc = Agent(npc=NPC(name="saved", primary_directive="Help.", **saved), provider="aiapi-network")
+    else:
+        (tmp_path / "helper.npc").write_text(
+            "name: helper\nprimary_directive: Help.\nmodel: deepseek-v4.1-flash\nprovider: aiapi-network\n"
+        )
+        npc = Team(team_path=str(tmp_path), **saved).npcs["helper"]
+    get_llm_response("Hello", npc=npc)
+    assert [(url, auth) for url, auth, _ in requests_sent] == [
+        ("https://api.aiapi.network/v1/chat/completions", "Bearer aiapi-network-test")
+    ]
+    monkeypatch.delenv("AI_API_KEY")
+    with pytest.raises(ValueError, match="AI_API_KEY"):
+        get_llm_response("Hello", npc=npc)
+    assert len(requests_sent) == 1

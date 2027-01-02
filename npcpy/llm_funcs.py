@@ -398,8 +398,6 @@ def resolve_model_provider(
         for source in (npc, team):
             if getattr(source, "provider", None) == "aiapi-network":
                 model = model or getattr(source, "model", None)
-                api_url = api_url or getattr(source, "api_url", None)
-                api_key = api_key or getattr(source, "api_key", None)
         m, a_url, a_key = resolve_aiapi_network_settings(model, api_url, api_key)
         return m, "aiapi-network", a_url, a_key
     # Switching away from AI API (aiapi.network) must not carry its key or URL into a different run.
