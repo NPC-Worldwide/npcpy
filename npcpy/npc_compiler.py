@@ -2853,7 +2853,7 @@ class Team:
             def _read_head():
                 head_path = os.path.join(clone_dir, '.git', 'HEAD')
                 try:
-                    with open(head_path) as f:
+                    with open(head_path, encoding='utf-8') as f:
                         head = f.read().strip()
                     if head.startswith('ref: refs/heads/'):
                         return _git(['rev-parse', head.split('ref: ')[1]]).stdout.strip()
@@ -3314,7 +3314,7 @@ class Team:
         Agents loaded this way pick up the team's .ctx jinxes; if none are defined
         they fall back to DEFAULT_MD_AGENT_JINXES.
         """
-        with open(path, 'r') as f:
+        with open(path, 'r', encoding='utf-8') as f:
             content = f.read()
 
         current_name = None
@@ -3347,7 +3347,7 @@ class Team:
             if name in self.npcs:
                 continue
             fpath = os.path.join(agents_dir, fname)
-            with open(fpath, 'r') as f:
+            with open(fpath, 'r', encoding='utf-8') as f:
                 content = f.read()
 
             model = self.model
@@ -3663,13 +3663,13 @@ def ensure_shebang(file_path: str, shebang: str = None) -> str:
         else:
             return file_path
 
-    with open(file_path, 'r') as f:
+    with open(file_path, 'r', encoding='utf-8') as f:
         content = f.read()
 
     if content.startswith('#!'):
         return file_path
 
-    with open(file_path, 'w') as f:
+    with open(file_path, 'w', encoding='utf-8') as f:
         f.write(shebang + '\n' + content)
 
     current = os.stat(file_path).st_mode
@@ -3732,18 +3732,18 @@ def _tool_edit_file(path: str, action: str = "create", new_text: str = "", old_t
     try:
         if action in ("create", "write"):
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-            with open(path, "w") as f:
+            with open(path, "w", encoding="utf-8") as f:
                 f.write(new_text)
             return f"Created/wrote {path} ({len(new_text)} bytes)"
         elif action == "append":
-            with open(path, "a") as f:
+            with open(path, "a", encoding="utf-8") as f:
                 f.write(new_text)
             return f"Appended to {path}"
         elif action == "replace":
-            with open(path, "r") as f:
+            with open(path, "r", encoding="utf-8") as f:
                 content = f.read()
             updated = content.replace(old_text, new_text)
-            with open(path, "w") as f:
+            with open(path, "w", encoding="utf-8") as f:
                 f.write(updated)
             return f"Replaced text in {path}"
         else:
@@ -3760,7 +3760,7 @@ def _tool_load_file(path: str) -> str:
     """
     path = os.path.expanduser(path)
     try:
-        with open(path, "r") as f:
+        with open(path, "r", encoding="utf-8") as f:
             content = f.read()
         lines = content.count("\n") + 1
         if len(content) > 10000:
@@ -3949,7 +3949,7 @@ class Agent(NPC):
         if not os.path.exists(path):
             return
 
-        with open(path, 'r') as f:
+        with open(path, 'r', encoding='utf-8') as f:
             content = f.read()
 
         current_name = None
