@@ -14,6 +14,7 @@ from npcpy.npc_sysenv import (
     resolve_xindu_settings,
     resolve_voight_settings,
     resolve_quicksilverpro_settings,
+    resolve_aiapi_network_settings,
 )
 import base64
 import json
@@ -2643,6 +2644,20 @@ def _extract_message_content(message):
     return content
 
 
+def _client_without_openai_env(api_url, api_key):
+    """OpenAI client for LiteLLM that leaves out the user's own OpenAI account settings.
+
+    The SDK reads OPENAI_ORG_ID, OPENAI_PROJECT_ID and OPENAI_CUSTOM_HEADERS by itself. The
+    headers can hold another service's credentials and even replace the Authorization header.
+    """
+    from openai import Omit, OpenAI
+
+    client = OpenAI(api_key=api_key, base_url=api_url)
+    # LiteLLM sets the organization again from OPENAI_ORGANIZATION, so leave the header out here.
+    client._custom_headers = {"OpenAI-Organization": Omit(), "OpenAI-Project": Omit()}
+    return client
+
+
 def get_litellm_response(
     prompt: str = None,
     model: str = None,
@@ -2739,6 +2754,13 @@ def get_litellm_response(
         if not api_key or not api_key.strip():
             raise ValueError("QuickSilver Pro requires QUICKSILVERPRO_API_KEY or an explicit api_key.")
         provider = "openai"
+    client = None
+    if provider == "aiapi-network":
+        model, api_url, api_key = resolve_aiapi_network_settings(model, api_url, api_key)
+        if not api_key or not api_key.strip():
+            raise ValueError("AI API (aiapi.network) requires AI_API_KEY or an explicit api_key.")
+        provider = "openai"
+        client = _client_without_openai_env(api_url, api_key)
     if not model:
         raise ValueError("No model specified. Please set a model in your NPC configuration or team settings.")
     result = {
@@ -3167,6 +3189,8 @@ def get_litellm_response(
 
     result["messages"] = sanitize_messages(result["messages"])
     api_params = {"messages": result["messages"]}
+    if client is not None:
+        api_params["client"] = client
 
     if include_usage:
       litellm.include_cost_in_streaming_usage = True
