@@ -448,7 +448,7 @@ class KnowledgeStore:
                     extracted_facts = []
                     CHUNK = 100000
                     if len(text) > CHUNK:
-                        chunks = len(text) // CHUNK
+                        chunks = (len(text) + CHUNK - 1) // CHUNK
                         self._log(f"    SLICING into {chunks} chunks (size {CHUNK})")
                         for n in range(chunks):
                             segment = text[n * CHUNK:(n + 1) * CHUNK]
