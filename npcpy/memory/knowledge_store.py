@@ -191,8 +191,10 @@ class KnowledgeStore:
         q = query.lower()
         results = []
         for mem in self.get_memories():
-            text = (mem.get("initial_memory") or mem.get("final_memory") or "").lower()
-            if q in text:
+            if any(
+                q in (mem.get(key) or "").lower()
+                for key in ("initial_memory", "final_memory")
+            ):
                 results.append(mem)
                 if limit and len(results) >= limit:
                     break
